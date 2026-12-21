@@ -39,10 +39,10 @@
   <!-- Nginx -->
   <g filter="url(#shadow)">
     <rect x="380" y="240" width="170" height="160" rx="18" fill="#1C1E2A" stroke="#4A4E66" stroke-width="2"/>
-    <text x="465" y="285" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">HTTPS 反代</text>
-    <text x="465" y="312" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="12" fill="#8E90A6">Nginx / Caddy</text>
-    <text x="465" y="344" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B7B9C9">TLS · SSE 关闭缓冲</text>
-    <text x="465" y="366" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B7B9C9">合法域名（已备案）</text>
+    <text x="465" y="285" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">公网服务器</text>
+    <text x="465" y="310" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#8E90A6">Nginx 反代 · 免费 SSL</text>
+    <text x="465" y="338" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B7B9C9">域名已备案 · SSE 关缓冲</text>
+    <text x="465" y="364" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B9A3F5">Tailscale 加密链路 100.x</text>
   </g>
 
   <!-- MoviePilot -->
@@ -108,7 +108,7 @@
   <path d="M314 320 H376" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
   <text x="345" y="308" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">HTTPS</text>
   <path d="M550 320 H606" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
-  <text x="578" y="308" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">:3000</text>
+  <text x="578" y="300" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="10" fill="#B08CFF">Tailscale</text>
   <path d="M910 260 H976" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
   <text x="943" y="248" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">插件路由</text>
   <path d="M910 330 C946 330 946 330 976 330" stroke="#8E90A6" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow)"/>

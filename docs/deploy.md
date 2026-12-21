@@ -2,24 +2,53 @@
 
 本文从零说明如何把 MoviePilot 智能体小程序 + AgentTrust 插件跑起来。假设你已经有一个可用的 MoviePilot v3 实例。
 
-## 0. 前置条件
+## 0. 前置条件与部署方式
+
+### 推荐方案：公网服务器 + Tailscale 反向代理（本项目实际使用）
+
+不需要把 NAS 直接暴露到公网，具体做法：
+
+1. **组网**：NAS（如 fnOS）和一台有公网 IP 的云服务器都安装 Tailscale，登录同一个 tailnet。两台设备各自获得 `100.x.x.x` 的 Tailscale 虚拟局域网 IP；二者通常自动直连，延迟很低，并且流量端到端加密。
+2. **反向代理**：在公网服务器的 Nginx 上配置反向代理，把请求转发到 **NAS 的 Tailscale IP + MoviePilot 端口**（例如 `http://100.73.x.x:3000`）。TLS 在公网服务器上终结。
+3. **域名与证书**：域名已完成 **ICP 备案**，并在服务器上申请 **免费 SSL 证书**（如 Let's Encrypt 或云厂商免费证书），配置 HTTPS。
+4. **访问链路**：微信客户端 → `https://你的域名`（HTTPS）→ 公网服务器 Nginx → Tailscale 加密隧道 → NAS 的 MoviePilot。
+
+这样公网只需开放服务器的 443（以及 80 跳转），NAS 无需公网 IP、无需做端口映射；Tailscale 保证服务器到 NAS 的加密与低延迟，Nginx 负责证书和 SSE 反代。
+
+### 没有公网 IP / 服务器时
+
+也可以用内网穿透（frp、cloudflared、花生壳等）把 NAS 服务映射到公网，理论上能实现同样效果；但流量需要经过第三方中转或隧道，**安全性和响应速度取决于穿透服务**，SSE 长连接也更容易受中转稳定性影响，因此不作为首选。
+
+### 其它前提
 
 - MoviePilot v3（`system_version >= 3.0.0`，本项目在 v3.3.7 验证），Web 智能体已配置可用模型并能正常对话。
-- 一个 **已完成 ICP 备案的域名** 和有效 **HTTPS 证书**，反向代理到 MoviePilot 的 `:3000`。
-- 一个微信小程序账号（个人主体可用，本项目不使用 `web-view` 等个人主体受限能力）。
+- 一个 **已完成 ICP 备案的域名** 和有效 **HTTPS 证书**。
+- 一个微信小程序账号（个人主体可用，本项目不使用 `web-view` 等个人主体受限能力；个人认证的备案与体验版限制见下文 3.1 / 3.2）。
 - 可选：社区插件 `PTSiteSignIn`（站点签到）与 `PTDepilerMp`（PT 站点保号状态），仅影响对应功能卡片。
 
 ## 1. 部署 MoviePilot 与反向代理
 
-MoviePilot 可直接用官方 Docker Compose 部署；数据库建议 PostgreSQL 18（本项目在 PG 18 上验证过升级与数据完整性）。重点是小程序通过 HTTPS 域名访问，且 SSE 流式接口不能被代理缓冲。
+MoviePilot 可直接用官方 Docker Compose 部署在 NAS 上；数据库建议 PostgreSQL 18（本项目在 PG 18 上验证过升级与数据完整性）。重点是小程序通过 HTTPS 域名访问，且 SSE 流式接口不能被代理缓冲。
 
-### Nginx 示例
+### 1.1 打通 Tailscale
+
+```bash
+# NAS 与公网服务器分别安装 tailscale 并登录同一个账号
+tailscale up
+tailscale status        # 记下 NAS 的 100.x.x.x 地址
+tailscale ping <NAS 名称>   # 确认两者直连、延迟低
+```
+
+公网服务器需要能访问 NAS 的 Tailscale IP；只需放行公网 443/80，不开放 NAS 的 3000 端口到公网。
+
+### 1.2 Nginx 示例（在公网服务器上）
 
 ```nginx
 server {
     listen 443 ssl http2;
     server_name mp.example.com;
 
+    # 免费证书（Let's Encrypt：certbot --nginx -d mp.example.com；或云厂商免费证书）
     ssl_certificate     /path/to/fullchain.pem;
     ssl_certificate_key /path/to/privkey.pem;
 
@@ -27,7 +56,8 @@ server {
     client_max_body_size 50m;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;   # 或 MoviePilot 内网 / Tailscale 地址
+        # NAS 的 Tailscale IP + MoviePilot 端口（不是公网 IP）
+        proxy_pass http://100.73.x.x:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -51,6 +81,8 @@ server {
 }
 ```
 
+> 如果 Nginx 和 MoviePilot 在同一台 NAS 上，`proxy_pass` 也可以写 `http://127.0.0.1:3000`；如果采用公网服务器 + Tailscale 方案，就写 NAS 的 `100.x.x.x:3000`。
+>
 > 如果遇到微信开发者工具 `ERR_CONNECTION_RESET` / `request:fail`：先用手机 4G/5G 和 `curl -v https://mp.example.com/api/v1/system/ping` 交叉验证；确认域名备案、HTTPS 证书链完整、没有被公司代理拦截。使用 HTTP/3（`listen 443 quic` + `Alt-Svc: h3`）时如果客户端网络不稳，可以先关闭 QUIC 排除变量。
 
 ## 2. 安装 AgentTrust 插件
@@ -123,16 +155,24 @@ curl -s -X PUT "http://127.0.0.1:3000/api/v1/plugin/AgentTrust" \
 
 ## 3. 微信公众平台配置
 
-### 3.1 基本信息
+### 3.1 注册与认证
 
-1. 注册小程序，类目选择「工具 → 信息查询」（个人主体可选）。
-2. 在「开发管理 → 开发设置」记录 **AppID** 与 **AppSecret**，填入插件配置。
-3. 在「开发管理 → 开发设置 → 服务器域名」把 `https://mp.example.com` 加入 **request 合法域名**（域名需 ICP 备案，HTTPS 443）。
+1. 注册小程序（个人主体即可），类目选择「工具 → 信息查询」。
+2. 按微信公众平台指引完成**个人认证**。个人认证小程序无法使用 `web-view` 等个人主体受限能力；本项目全部是原生页面与普通网络请求，因此不受影响。
+3. 在「开发管理 → 开发设置」记录 **AppID** 与 **AppSecret**，填入插件配置。
+4. 在「开发管理 → 开发设置 → 服务器域名」把 `https://mp.example.com` 加入 **request 合法域名**（要求 HTTPS 443，且域名已 ICP 备案）。
+5. **小程序备案**：发布正式版之前，必须在微信公众平台完成小程序备案（提交主体、负责人、服务内容等信息，等待管局审核）。
 
-### 3.2 成员与版本
+> **重要：个人认证且未完成小程序备案时，只能发布和使用「体验版」，无法发布正式版。** 正式版必须先去完成小程序备案，再提交审核发布。
 
-- 开发阶段在「版本管理」上传为**体验版**，在「成员管理 → 体验成员」添加使用者（上限 15 人）。体验版即可完整测试订阅消息、登录与全部功能。
-- 正式上线需要提交审核；本项目全部为原生页面与普通网络请求，没有个人主体不可用的能力。
+### 3.2 体验版与使用成员（个人认证小程序的限制）
+
+- 个人认证小程序如果还没有做小程序备案，只能把代码上传为**体验版**来使用。
+- 体验版**必须在小程序后台「成员管理 → 体验成员」逐个添加使用者的微信号**（通常上限 15 人）；只有被添加的成员才能打开体验版（通过体验版二维码 / 分享链接）。
+- 体验版**不会出现在微信搜索中，未被添加的微信用户无法搜索或直接使用**，这一点和常规已发布的小程序不同。
+- 体验版已可完整测试登录、智能体对话、卡片订阅、订阅消息授权与推送；此时插件配置的「跳转版本」填 `trial`。
+- 每次重新上传代码后，需要在「版本管理」把新版本重新设为体验版；体验成员名单保持不变。
+- 完成小程序备案、提交审核并通过发布正式版后，其他用户才可以常规搜索/扫码使用；届时把插件配置的「跳转版本」改为 `formal`。
 
 ### 3.3 订阅消息模板（可选，用于微信服务通知）
 
@@ -153,7 +193,7 @@ curl -s -X PUT "http://127.0.0.1:3000/api/v1/plugin/AgentTrust" \
 
 ## 4. 小程序配置与调试
 
-1. 打开微信开发者工具，导入 `` 目录。
+1. 打开微信开发者工具，导入本仓库根目录。
 2. 把 `project.config.json` 的 `appid` 从 `touristappid` 改成你的小程序 AppID。
 3. 打开 `utils/config.js`，填写：
 
@@ -167,8 +207,8 @@ curl -s -X PUT "http://127.0.0.1:3000/api/v1/plugin/AgentTrust" \
    `subscribeTemplateId` 留空时，小程序不会弹订阅授权，其余功能不受影响。
 
 4. 真机调试：用管理员账号登录 → 输入一句话确认智能体回复正常；用普通用户登录 → 左侧「功能」只有「功能」分组，搜索片名出现卡片并订阅成功。
-5. 体验版：工具栏「上传」→ 微信公众平台设为体验版 → 体验成员用微信打开体验版，即可在真机上测试订阅消息授权（开发者工具只能看到弹窗，不代表真实额度）。
-6. 正式发布：把插件配置的「跳转版本」从 `trial` 改为 `formal`。
+5. 体验版：工具栏「上传」→ 微信公众平台「版本管理」设为体验版 → 在「成员管理 → 体验成员」添加使用者的微信号 → 成员用微信打开体验版二维码即可测试（开发者工具只能看到订阅弹窗，不代表真实额度）。
+6. 正式版（需先完成小程序备案并审核通过）：发布后把插件配置的「跳转版本」从 `trial` 改为 `formal`。
 
 ### 小程序里需要确认的交互路径
 
