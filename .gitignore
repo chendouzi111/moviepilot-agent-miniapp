@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# 小程序本地私有配置 / 依赖
+project.private.config.json
+node_modules/
+miniprogram_npm/
+node_modules/
+
+# 打包产物
+*.zip
+dist/
+build/
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/
+*.log

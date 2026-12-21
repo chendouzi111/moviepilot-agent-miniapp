@@ -1,0 +1,16 @@
+{
+  "description": "MoviePilot 智能体微信小程序（账号登录 + 授信鉴权 + 连续会话）",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "2.32.3",
+  "appid": "touristappid",
+  "projectname": "moviepilot-agent-miniapp",
+  "condition": {}
+}

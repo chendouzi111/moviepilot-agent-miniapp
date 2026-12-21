@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0D0E11"/>
+      <stop offset="1" stop-color="#14101F"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8E90A6"/>
+    </marker>
+    <marker id="arrowP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#B08CFF"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="760" fill="url(#bg)"/>
+  <text x="64" y="64" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="30" font-weight="800" fill="#FFFFFF">系统架构</text>
+  <text x="64" y="94" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15" fill="#8E90A6">微信小程序 → HTTPS 反向代理 → MoviePilot v3 → AgentTrust 插件 → 可选站点插件 / 微信订阅消息</text>
+
+  <!-- Miniapp -->
+  <g filter="url(#shadow)">
+    <rect x="64" y="140" width="250" height="360" rx="22" fill="#191B25" stroke="#3A3D52" stroke-width="2"/>
+    <rect x="64" y="140" width="250" height="8" rx="4" fill="#8D51F9"/>
+    <text x="88" y="188" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">📱 微信小程序</text>
+    <text x="88" y="214" font-family="ui-monospace, Menlo, monospace" font-size="12" fill="#8E90A6">miniapp/</text>
+    <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="14" fill="#D9DAE3">
+      <text x="88" y="254">· 账号登录（MP 账号）</text>
+      <text x="88" y="286">· 授信鉴权 /check</text>
+      <text x="88" y="318">· 智能体 SSE 流式对话</text>
+      <text x="88" y="350">· 会话恢复 / 后台任务轮询</text>
+      <text x="88" y="382">· 功能卡片（搜索/订阅/通知）</text>
+      <text x="88" y="414">· 站点 · 插件 · 系统管理</text>
+      <text x="88" y="446">· 微信订阅消息额度累积</text>
+    </g>
+    <text x="88" y="480" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">管理员 / 授信用户 / 普通用户</text>
+  </g>
+
+  <!-- Nginx -->
+  <g filter="url(#shadow)">
+    <rect x="380" y="240" width="170" height="160" rx="18" fill="#1C1E2A" stroke="#4A4E66" stroke-width="2"/>
+    <text x="465" y="285" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">HTTPS 反代</text>
+    <text x="465" y="312" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="12" fill="#8E90A6">Nginx / Caddy</text>
+    <text x="465" y="344" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B7B9C9">TLS · SSE 关闭缓冲</text>
+    <text x="465" y="366" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B7B9C9">合法域名（已备案）</text>
+  </g>
+
+  <!-- MoviePilot -->
+  <g filter="url(#shadow)">
+    <rect x="610" y="120" width="300" height="330" rx="22" fill="#191B25" stroke="#8D51F959" stroke-width="2"/>
+    <rect x="610" y="120" width="300" height="8" rx="4" fill="#8D51F9"/>
+    <text x="634" y="166" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">🎬 MoviePilot v3</text>
+    <text x="634" y="192" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="13" fill="#B08CFF">Web 服务 :3000</text>
+    <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="14" fill="#D9DAE3">
+      <text x="634" y="232">· WebAgent 对话 / SSE 流</text>
+      <text x="634" y="264">· /api/v1/login · 用户体系</text>
+      <text x="634" y="296">· 订阅 / 搜索 / 下载 / 入库历史</text>
+      <text x="634" y="328">· 站点管理 API</text>
+      <text x="634" y="360">· 插件运行时（本地插件仓库）</text>
+      <text x="634" y="392">· 系统仪表盘 API</text>
+    </g>
+    <text x="634" y="428" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">管理员唯一（super_user）</text>
+  </g>
+
+  <!-- AgentTrust -->
+  <g filter="url(#shadow)">
+    <rect x="980" y="120" width="236" height="420" rx="22" fill="#1B1730" stroke="#8D51F980" stroke-width="2"/>
+    <rect x="980" y="120" width="236" height="8" rx="4" fill="#8D51F9"/>
+    <text x="1000" y="166" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">🛡️ AgentTrust</text>
+    <text x="1000" y="190" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B08CFF">智能体授信（本仓库插件）</text>
+    <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="13" fill="#D9DAE3">
+      <text x="1000" y="228">· 授信用户名单 /check</text>
+      <text x="1000" y="260">· 通知聚合 /notifications</text>
+      <text x="1000" y="292">· 微信绑定 / 额度 / 推送</text>
+      <text x="1000" y="324">· 站点状态 / 签到 / 保号</text>
+      <text x="1000" y="356">· 网络检测 /net/check</text>
+      <text x="1000" y="388">· 插件启停 / 重载（管理员）</text>
+      <text x="1000" y="420">· 系统状态摘要（管理员）</text>
+    </g>
+    <text x="1000" y="470" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#8E90A6">/api/v1/plugin/AgentTrust/*</text>
+    <text x="1000" y="496" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#8E90A6">plugin/plugins.v3/agenttrust/</text>
+  </g>
+
+  <!-- Optional plugins + WeChat -->
+  <g filter="url(#shadow)">
+    <rect x="610" y="520" width="280" height="170" rx="18" fill="#171B24" stroke="#4A4E66" stroke-width="2"/>
+    <text x="632" y="556" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">🧩 可选社区插件</text>
+    <text x="632" y="588" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="13" fill="#D9DAE3">PTSiteSignIn「PT站点签到」</text>
+    <text x="632" y="612" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">→ 提供站点签到能力</text>
+    <text x="632" y="646" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="13" fill="#D9DAE3">PTDepilerMp「PT 站点保号状态」</text>
+    <text x="632" y="670" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">→ 提供保号规则与现场数据</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="950" y="596" width="266" height="94" rx="18" fill="#12231C" stroke="#2E7D5B" stroke-width="2"/>
+    <text x="972" y="630" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="700" fill="#9AF0C7">💬 微信订阅消息 API</text>
+    <text x="972" y="656" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#B9E6D0">jscode2session · subscribeMessage.send</text>
+    <text x="972" y="676" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#7FB89E">订阅成功 / 开始下载 / 入库完成</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="64" y="560" width="370" height="130" rx="18" fill="#14161F" stroke="#3A3D52" stroke-width="2"/>
+    <text x="88" y="596" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">🗄️ MoviePilot 数据层</text>
+    <text x="88" y="626" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="13" fill="#D9DAE3">PostgreSQL 18 · Redis · 媒体库 / 下载器</text>
+    <text x="88" y="654" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">插件数据存于 MoviePilot 插件存储（plugin_data）</text>
+    <text x="88" y="674" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="12" fill="#8E90A6">授信名单 / 微信 openid 绑定 / 推送额度台账</text>
+  </g>
+
+  <!-- arrows -->
+  <path d="M314 320 H376" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
+  <text x="345" y="308" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">HTTPS</text>
+  <path d="M550 320 H606" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
+  <text x="578" y="308" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">:3000</text>
+  <path d="M910 260 H976" stroke="#B08CFF" stroke-width="2.5" fill="none" marker-end="url(#arrowP)"/>
+  <text x="943" y="248" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#B08CFF">插件路由</text>
+  <path d="M910 330 C946 330 946 330 976 330" stroke="#8E90A6" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow)"/>
+  <path d="M1098 540 V594" stroke="#6FD3A3" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="1128" y="566" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#6FD3A3">订阅推送</text>
+  <path d="M980 620 H892" stroke="#8E90A6" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow)"/>
+  <path d="M760 450 V516" stroke="#8E90A6" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow)"/>
+  <text x="772" y="490" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="11" fill="#8E90A6">运行时获取实例</text>
+  <path d="M760 620 H438" stroke="#8E90A6" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow)"/>
+</svg>

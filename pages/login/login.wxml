@@ -1,0 +1,22 @@
+<view class="login">
+  <view class="logo-wrap">
+    <view class="logo">MP</view>
+    <view class="title">MoviePilot 助手</view>
+    <view class="subtitle">使用 MoviePilot 账号登录</view>
+  </view>
+
+  <view class="form">
+    <view class="field">
+      <text class="label">账号</text>
+      <input class="input" value="{{username}}" bindinput="onUsernameInput" placeholder="MoviePilot 用户名" maxlength="64" />
+    </view>
+    <view class="field">
+      <text class="label">密码</text>
+      <input class="input" value="{{password}}" password="{{true}}" bindinput="onPasswordInput" placeholder="密码" maxlength="64" bindconfirm="onSubmit" />
+    </view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <view class="submit {{loading ? 'disabled' : ''}}" bindtap="onSubmit">{{loading ? '登录中…' : '登录'}}</view>
+  </view>
+
+  <view class="tips">账号即 MoviePilot 中已有的账号；普通用户需经管理员在「智能体授信」插件中授权后才能使用智能体。</view>
+</view>
