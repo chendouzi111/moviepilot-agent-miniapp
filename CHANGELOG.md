@@ -1,5 +1,11 @@
 # 更新日志
 
+## 2026-12-23 已停更
+
+- 本项目（直连版小程序）已停止更新，请使用共享版：[moviepilot-relay-miniapp](https://github.com/chendouzi111/moviepilot-relay-miniapp)。
+- 共享版配套插件与中转网关：[moviepilot-agenttrust-relay](https://github.com/chendouzi111/moviepilot-agenttrust-relay)。
+- 新方案：普通用户无需公网 IP / 域名，NAS 插件出站 WSS 连接中转服务器，端到端加密访问家里的 MoviePilot。
+
 ## 2026-12-21
 
 - 仅保留 `login` 与 `chat` 两个页面；管理能力全部收进输入栏左侧「功能」卡片的 5 个分组（功能 / 管理 / 站点 / 系统 / 智能体）。

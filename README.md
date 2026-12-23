@@ -24,6 +24,16 @@
 
 ---
 
+> ## ⚠️ 已停更（2026-12-23）
+>
+> 本项目是早期的**直连版**小程序：需要 NAS 有公网 IP / 域名（或内网穿透）并做反向代理，普通用户无法直接使用。
+>
+> 新项目已迁移到**共享版**：
+> - 共享小程序：[chendouzi111/moviepilot-relay-miniapp](https://github.com/chendouzi111/moviepilot-relay-miniapp)
+> - 配套插件 + 中转网关：[chendouzi111/moviepilot-agenttrust-relay](https://github.com/chendouzi111/moviepilot-agenttrust-relay)
+>
+> 新方案下普通用户**无需公网 IP、无需域名**，NAS 插件主动出站连接中转服务器，即可用小程序访问家里的 MoviePilot。本仓库仅保留历史代码，不再更新。
+
 ## 这是什么？
 
 这是一个面向家庭 / 小圈子使用的 **MoviePilot 微信小程序**：
