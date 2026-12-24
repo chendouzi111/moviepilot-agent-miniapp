@@ -1,10 +1,10 @@
 {
   "pages": [
-    "pages/chat/chat",
-    "pages/login/login"
+    "pages/login/login",
+    "pages/chat/chat"
   ],
   "window": {
-    "navigationBarTitleText": "MoviePilot 助手",
+    "navigationBarTitleText": "MP小程序直连版",
     "navigationBarBackgroundColor": "#D1D1D6",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#D1D1D6"

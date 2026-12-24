@@ -74,6 +74,14 @@ page {
 .who {
   display: flex;
   align-items: center;
+  padding: 6rpx 10rpx;
+  border-radius: 999rpx;
+}
+
+.who-arrow {
+  font-size: 18rpx;
+  color: var(--muted);
+  margin-left: 4rpx;
 }
 
 .name {
@@ -135,6 +143,11 @@ page {
   background: var(--glass);
   border: 1rpx solid var(--border);
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.clear-btn {
+  padding: 8rpx 14rpx;
+  margin-right: 6rpx;
 }
 
 .logout {
@@ -283,6 +296,10 @@ page {
   backdrop-filter: blur(24rpx);
   -webkit-backdrop-filter: blur(24rpx);
   border-top: 1rpx solid var(--border);
+}
+
+.input-placeholder {
+  color: var(--text-sub);
 }
 
 .input {
@@ -813,3 +830,176 @@ page {
 .page.theme-night .func-warn {
   color: #F5B74F;
 }
+
+.func-form {
+  margin-top: 6rpx;
+}
+
+.func-form-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--text);
+  padding: 6rpx 0 4rpx;
+}
+
+.form-field {
+  padding: 12rpx 0;
+  border-top: 1rpx solid var(--border);
+}
+
+.form-label {
+  font-size: 23rpx;
+  color: var(--text-sub);
+  margin-bottom: 6rpx;
+}
+
+.form-input,
+.form-select,
+.form-textarea,
+.form-switch {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--input-bg);
+  border: 1rpx solid var(--border);
+  color: var(--text);
+  font-size: 25rpx;
+}
+
+.form-textarea {
+  min-height: 130rpx;
+  line-height: 1.5;
+}
+
+.form-select {
+  color: var(--accent);
+  text-align: right;
+}
+
+.form-chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.form-chip {
+  margin: 0 10rpx 10rpx 0;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: var(--text-sub);
+  background: var(--accent-soft);
+  border: 1rpx solid var(--border);
+}
+
+.form-chip.on {
+  color: #FFFFFF;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.form-hint {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.switch-site {
+  margin-right: 16rpx;
+  padding: 6rpx 18rpx;
+  font-size: 22rpx;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999rpx;
+  white-space: nowrap;
+}
+
+.page.theme-night .switch-site {
+  color: #C4B5FD;
+  background: rgba(141, 81, 249, 0.25);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 4rpx 18rpx;
+  border-bottom: 1rpx solid var(--border);
+  margin-bottom: 4rpx;
+}
+
+.account-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 4rpx;
+  font-size: 27rpx;
+  color: var(--text);
+  border-bottom: 1rpx solid var(--border);
+}
+
+.account-menu-item.danger {
+  color: #FF4C51;
+}
+
+.account-menu-arrow {
+  color: var(--muted);
+  font-size: 30rpx;
+}
+
+.acct-input {
+  height: 76rpx;
+  line-height: 76rpx;
+  padding: 0 22rpx;
+  border-radius: 18rpx;
+  background: var(--input-bg);
+  border: 1rpx solid var(--border);
+  font-size: 26rpx;
+  color: var(--text);
+  margin-bottom: 2rpx;
+  box-sizing: border-box;
+}
+
+.acct-actions {
+  display: flex;
+  margin-top: 26rpx;
+}
+
+.acct-btn {
+  flex: 1;
+  height: 78rpx;
+  line-height: 78rpx;
+  text-align: center;
+  border-radius: 39rpx;
+  background: var(--card-bg);
+  border: 1rpx solid var(--border);
+  color: var(--text);
+  font-size: 26rpx;
+  margin-right: 16rpx;
+}
+
+.acct-btn:last-child {
+  margin-right: 0;
+}
+
+.acct-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+.acct-msg {
+  min-height: 34rpx;
+  margin-top: 12rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #FF6B81;
+}
+

@@ -1,5 +1,12 @@
 # 更新日志
 
+## 2026-12-25 v3.0.0（MP小程序直连版）
+
+- 直连版重新更新：以 MP小程序公共版最新界面/功能为基线，去掉 NAS 绑定、扫码配对、网关管理页面与端到端中转代码。
+- 打开小程序直接进入 MoviePilot 登录页（首屏 login），登录后功能与公共版一致（聊天/搜索/订阅/下载/入库/通知/站点/插件/MP 设置/智能体/主题/微信订阅消息）。
+- 支持「微信直连标准版 AgentTrust」与「微信直连网关版 AgentTrustGateway」：统一路径自动重写 + 404 回退。
+- 仓库脱敏：`baseUrl` 占位示例，`subscribeTemplateId` 留空，`appid` 使用 `touristappid`。
+
 ## 2026-12-23 已停更
 
 - 本项目（直连版小程序）已停止更新，请使用共享版：[moviepilot-relay-miniapp](https://github.com/chendouzi111/moviepilot-relay-miniapp)。

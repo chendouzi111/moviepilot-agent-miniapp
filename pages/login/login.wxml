@@ -1,22 +1,29 @@
-<view class="login">
+<view class="login theme-{{theme}}" style="{{themeStyle}}">
   <view class="logo-wrap">
     <view class="logo">MP</view>
-    <view class="title">MoviePilot 助手</view>
+    <view class="title">MP小程序直连版</view>
+    <view wx:if="{{server}}" class="subtitle">直连 MoviePilot：{{server}}</view>
     <view class="subtitle">使用 MoviePilot 账号登录</view>
   </view>
 
   <view class="form">
-    <view class="field">
-      <text class="label">账号</text>
-      <input class="input" value="{{username}}" bindinput="onUsernameInput" placeholder="MoviePilot 用户名" maxlength="64" />
-    </view>
-    <view class="field">
-      <text class="label">密码</text>
-      <input class="input" value="{{password}}" password="{{true}}" bindinput="onPasswordInput" placeholder="密码" maxlength="64" bindconfirm="onSubmit" />
-    </view>
-    <view wx:if="{{error}}" class="error">{{error}}</view>
-    <view class="submit {{loading ? 'disabled' : ''}}" bindtap="onSubmit">{{loading ? '登录中…' : '登录'}}</view>
+    <form bindsubmit="onSubmit">
+      <view class="field">
+        <text class="label">账号</text>
+        <input class="input" type="text" name="username" value="{{username}}" bindinput="onUsernameInput" bindchange="onUsernameInput" placeholder="MoviePilot 用户名" placeholder-class="input-placeholder" maxlength="64" />
+      </view>
+      <view class="field">
+        <text class="label">密码</text>
+        <input class="input" type="text" name="password" password="{{true}}" value="{{password}}" bindinput="onPasswordInput" bindchange="onPasswordInput" placeholder="密码" placeholder-class="input-placeholder" maxlength="64" />
+      </view>
+      <view wx:if="{{error}}" class="error">{{error}}</view>
+      <button class="submit {{loading ? 'disabled' : ''}}" form-type="submit" hover-class="none">{{loading ? '登录中…' : '登录'}}</button>
+    </form>
   </view>
 
-  <view class="tips">账号即 MoviePilot 中已有的账号；普通用户需经管理员在「智能体授信」插件中授权后才能使用智能体。</view>
+  <view class="remember-row">
+    <switch checked="{{remember}}" bindchange="onRememberChange" color="#8D51F9" />
+    <text class="remember-text">在这台手机上记住账号密码</text>
+  </view>
+  <view class="tips">账号即 MoviePilot 中已有的账号；普通用户需经管理员在「微信直连标准版 / 微信直连网关版」插件中授权后才能使用智能体。</view>
 </view>

@@ -1,14 +1,15 @@
 <view class="page theme-{{theme}}" style="{{themeStyle}}" bindtap="onPageTap">
   <view class="header-wrap">
   <view class="topbar">
-    <view class="who">
+    <view class="who" bindtap="onOpenAccountMenu">
       <text class="name">{{user.user_name || '未登录'}}</text>
       <text class="tag {{roleClass}}">{{roleText}}</text>
+      <text class="who-arrow">▾</text>
     </view>
     <view class="actions">
       <view class="theme-btn" bindtap="onEnablePush">🔔{{pushQuota > 0 ? pushQuota : ''}}</view>
       <view class="theme-btn" bindtap="onOpenCustomizer">🎨 主题</view>
-      <view class="logout" bindtap="onLogout">退出</view>
+      <view class="theme-btn clear-btn" bindtap="onClearChat">清空</view>
     </view>
   </view>
 
@@ -60,44 +61,79 @@
                 <text class="func-title">{{item.func.icon}} {{item.func.title}}</text>
                 <view class="func-close" data-msg="{{item.key}}" data-act="close" bindtap="onFuncAction">✕</view>
               </view>
-              <view wx:if="{{item.func.loading && !item.func.rows.length}}" class="func-empty">加载中…</view>
-              <view wx:if="{{item.func.error}}" class="func-empty">{{item.func.error}}</view>
-              <block wx:for="{{item.func.rows}}" wx:for-item="row" wx:key="key">
-                <view class="func-row">
-                  <block wx:if="{{!item.func.noPoster}}">
-                    <image wx:if="{{row.poster}}" class="func-poster" src="{{row.poster}}" mode="aspectFill" lazy-load="{{true}}" />
-                    <view wx:else class="func-poster func-poster-empty">无图</view>
-                  </block>
-                  <view class="func-body">
-                    <view class="func-rtitle">{{row.title}}</view>
-                    <view wx:if="{{row.meta}}" class="func-meta">{{row.meta}}</view>
-                    <view wx:if="{{row.progress >= 0}}" class="func-progress">
-                      <view class="func-bar"><view class="func-bar-in" style="width: {{row.progress}}%;"></view></view>
-                      <text class="func-num">{{row.progress}}%</text>
-                    </view>
-                    <view wx:if="{{row.status}}" class="func-meta">{{row.status}}</view>
-                    <view wx:if="{{row.sub}}" class="func-meta">{{row.sub}}</view>
-                    <block wx:if="{{row.lines && row.lines.length}}">
-                      <view wx:for="{{row.lines}}" wx:for-item="ln" wx:key="t" class="func-meta {{ln.warn ? 'func-warn' : ''}}">{{ln.t}}</view>
+              <block wx:if="{{!item.func.form}}">
+                <view wx:if="{{item.func.loading && !item.func.rows.length}}" class="func-empty">加载中…</view>
+                <view wx:if="{{item.func.error}}" class="func-empty">{{item.func.error}}</view>
+                <block wx:for="{{item.func.rows}}" wx:for-item="row" wx:key="key">
+                  <view class="func-row">
+                    <block wx:if="{{!item.func.noPoster}}">
+                      <image wx:if="{{row.poster}}" class="func-poster" src="{{row.poster}}" mode="aspectFill" lazy-load="{{true}}" />
+                      <view wx:else class="func-poster func-poster-empty">无图</view>
                     </block>
+                    <view class="func-body">
+                      <view class="func-rtitle">{{row.title}}</view>
+                      <view wx:if="{{row.meta}}" class="func-meta">{{row.meta}}</view>
+                      <view wx:if="{{row.progress >= 0}}" class="func-progress">
+                        <view class="func-bar"><view class="func-bar-in" style="width: {{row.progress}}%;"></view></view>
+                        <text class="func-num">{{row.progress}}%</text>
+                      </view>
+                      <view wx:if="{{row.status}}" class="func-meta">{{row.status}}</view>
+                      <view wx:if="{{row.sub}}" class="func-meta">{{row.sub}}</view>
+                      <block wx:if="{{row.lines && row.lines.length}}">
+                        <view wx:for="{{row.lines}}" wx:for-item="ln" wx:key="t" class="func-meta {{ln.warn ? 'func-warn' : ''}}">{{ln.t}}</view>
+                      </block>
+                    </view>
+                    <view wx:if="{{row.actions && row.actions.length}}" class="func-acts">
+                      <view wx:for="{{row.actions}}" wx:for-item="act" wx:key="label" class="func-mini {{act.danger ? 'danger' : ''}}" data-msg="{{item.key}}" data-act="{{act.act}}" data-arg="{{act.arg}}" catchtap="onFuncAction">{{act.label}}</view>
+                    </view>
                   </view>
-                  <view wx:if="{{row.actions && row.actions.length}}" class="func-acts">
-                    <view wx:for="{{row.actions}}" wx:for-item="act" wx:key="label" class="func-mini {{act.danger ? 'danger' : ''}}" data-msg="{{item.key}}" data-act="{{act.act}}" data-arg="{{act.arg}}" catchtap="onFuncAction">{{act.label}}</view>
+                </block>
+                <view wx:if="{{item.func.loading && item.func.rows.length}}" class="func-empty">刷新中…</view>
+                <view wx:if="{{item.func.confirm}}" class="func-confirm">
+                  <view class="func-confirm-text">{{item.func.confirm.text}}</view>
+                  <view class="func-confirm-row">
+                    <view class="func-mini" data-msg="{{item.key}}" data-act="cancel" bindtap="onFuncAction">取消</view>
+                    <view class="func-mini danger" data-msg="{{item.key}}" data-act="confirm" bindtap="onFuncAction">{{item.func.confirm.okText || '确认'}}</view>
                   </view>
+                </view>
+                <view wx:if="{{item.func.actionBtn}}" class="func-big-btn {{item.func.loading ? 'disabled' : ''}}" data-msg="{{item.key}}" data-act="{{item.func.actionBtn.act}}" bindtap="onFuncAction">{{item.func.loading ? '执行中…' : item.func.actionBtn.label}}</view>
+                <view class="func-foot" wx:if="{{item.func.rows.length && (item.func.page > 1 || item.func.hasMore)}}">
+                  <view wx:if="{{item.func.page > 1}}" class="func-btn" data-msg="{{item.key}}" data-act="page" data-arg="{{item.func.page - 1}}" bindtap="onFuncAction">上一页</view>
+                  <view wx:if="{{item.func.hasMore}}" class="func-btn" data-msg="{{item.key}}" data-act="page" data-arg="{{item.func.page + 1}}" bindtap="onFuncAction">下一页</view>
                 </view>
               </block>
-              <view wx:if="{{item.func.loading && item.func.rows.length}}" class="func-empty">刷新中…</view>
-              <view wx:if="{{item.func.confirm}}" class="func-confirm">
-                <view class="func-confirm-text">{{item.func.confirm.text}}</view>
+              <view wx:if="{{item.func.form}}" class="func-form">
+                <view class="func-form-title">{{item.func.form.title}}</view>
+                <view wx:if="{{item.func.form.error}}" class="func-meta func-warn">{{item.func.form.error}}</view>
+                <block wx:for="{{item.func.form.fields}}" wx:for-item="f" wx:for-index="fidx" wx:key="key">
+                  <view class="form-field">
+                    <view class="form-label">{{f.label}}</view>
+                    <block wx:if="{{f.type === 'switch'}}">
+                      <view class="form-switch" data-msg="{{item.key}}" data-idx="{{fidx}}" bindtap="onFormSwitch">{{f.value ? '✅ 已开启（点击关闭）' : '⭕ 已关闭（点击开启）'}}</view>
+                    </block>
+                    <block wx:elif="{{f.type === 'multiselect'}}">
+                      <view class="form-chips">
+                        <view wx:for="{{f.options}}" wx:for-item="opt" wx:for-index="oidx" wx:key="value" class="form-chip {{opt.checked ? 'on' : ''}}" data-msg="{{item.key}}" data-idx="{{fidx}}" data-oidx="{{oidx}}" catchtap="onFormOptionTap">{{opt.label}}</view>
+                      </view>
+                    </block>
+                    <block wx:elif="{{f.type === 'select'}}">
+                      <picker mode="selector" range="{{f.optionLabels}}" value="{{f.optionIndex}}" data-msg="{{item.key}}" data-idx="{{fidx}}" bindchange="onFormPicker">
+                        <view class="form-select">{{f.display || '请选择'}} ▾</view>
+                      </picker>
+                    </block>
+                    <block wx:elif="{{f.type === 'textarea'}}">
+                      <textarea class="form-textarea" value="{{f.value}}" data-msg="{{item.key}}" data-idx="{{fidx}}" bindinput="onFormInput" auto-height="{{true}}" maxlength="-1" placeholder="{{f.placeholder}}" />
+                    </block>
+                    <block wx:else>
+                      <input class="form-input" value="{{f.value}}" password="{{f.type === 'password'}}" type="{{f.type === 'number' ? 'digit' : 'text'}}" data-msg="{{item.key}}" data-idx="{{fidx}}" bindinput="onFormInput" placeholder="{{f.placeholder}}" />
+                    </block>
+                    <view wx:if="{{f.hint}}" class="form-hint">{{f.hint}}</view>
+                  </view>
+                </block>
                 <view class="func-confirm-row">
-                  <view class="func-mini" data-msg="{{item.key}}" data-act="cancel" bindtap="onFuncAction">取消</view>
-                  <view class="func-mini danger" data-msg="{{item.key}}" data-act="confirm" bindtap="onFuncAction">{{item.func.confirm.okText || '确认'}}</view>
+                  <view class="func-mini" data-msg="{{item.key}}" data-act="formCancel" bindtap="onFuncAction">取消</view>
+                  <view class="func-mini" data-msg="{{item.key}}" data-act="formSave" bindtap="onFuncAction">{{item.func.loading ? '保存中…' : '保存'}}</view>
                 </view>
-              </view>
-              <view wx:if="{{item.func.actionBtn}}" class="func-big-btn {{item.func.loading ? 'disabled' : ''}}" data-msg="{{item.key}}" data-act="{{item.func.actionBtn.act}}" bindtap="onFuncAction">{{item.func.loading ? '执行中…' : item.func.actionBtn.label}}</view>
-              <view class="func-foot" wx:if="{{item.func.rows.length && (item.func.page > 1 || item.func.hasMore)}}">
-                <view wx:if="{{item.func.page > 1}}" class="func-btn" data-msg="{{item.key}}" data-act="page" data-arg="{{item.func.page - 1}}" bindtap="onFuncAction">上一页</view>
-                <view wx:if="{{item.func.hasMore}}" class="func-btn" data-msg="{{item.key}}" data-act="page" data-arg="{{item.func.page + 1}}" bindtap="onFuncAction">下一页</view>
               </view>
             </view>
           </block>
@@ -126,7 +162,7 @@
       <view class="left-btn" data-new="0" bindtap="onAgentControl">退出</view>
     </block>
     <view wx:else class="left-btn" bindtap="onOpenMenu">功能</view>
-    <input class="input" value="{{inputValue}}" bindinput="onInput" bindconfirm="onSend" confirm-type="send" disabled="{{allowed === null || sending}}" placeholder="{{mode === 'agent' ? '输入消息…' : '输入片名或消息…'}}" maxlength="2000" />
+    <input class="input" value="{{inputValue}}" bindinput="onInput" bindconfirm="onSend" confirm-type="send" disabled="{{allowed === null || sending}}" placeholder="{{mode === 'agent' ? '输入消息…' : '输入片名或消息…'}}" placeholder-class="input-placeholder" maxlength="2000" />
     <view class="send-btn {{(allowed === null || sending || !inputValue) ? 'disabled' : ''}}" bindtap="onSend">发送</view>
   </view>
 
@@ -164,6 +200,35 @@
         <view wx:for="{{palette}}" wx:key="value" class="swatch {{cfgPrimary === item.value ? 'active' : ''}}" style="background: {{item.value}};" data-color="{{item.value}}" bindtap="onPickColor"></view>
       </view>
       <view class="sheet-done" bindtap="onCloseCustomizer">完成</view>
+    </view>
+  </view>
+
+  <view wx:if="{{accountMenuOpen}}" class="sheet-mask" bindtap="onCloseAccountMenu">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">账号</view>
+      <view class="account-head">
+        <text class="account-name">{{user.user_name || '未登录'}}</text>
+        <text class="tag {{roleClass}}">{{roleText}}</text>
+      </view>
+      <block wx:if="{{!passwordOpen}}">
+        <view class="account-menu-item" bindtap="onOpenPassword">修改密码 <text class="account-menu-arrow">›</text></view>
+        <view class="account-menu-item" bindtap="onSwitchAccount">切换账号 <text class="account-menu-arrow">›</text></view>
+        <view class="account-menu-item danger" bindtap="onLogoutAccount">退出账号 <text class="account-menu-arrow">›</text></view>
+      </block>
+      <block wx:else>
+        <view class="sheet-label">当前密码</view>
+        <input class="acct-input" password value="{{pwCurrent}}" bindinput="onPwCurrentInput" placeholder="请输入当前密码" />
+        <view class="sheet-label">新密码</view>
+        <input class="acct-input" password value="{{pwNew}}" bindinput="onPwNewInput" placeholder="新密码（6-50 位，至少两类字符）" />
+        <view class="sheet-label">确认新密码</view>
+        <input class="acct-input" password value="{{pwConfirm}}" bindinput="onPwConfirmInput" placeholder="再次输入新密码" />
+        <view class="acct-actions">
+          <view class="acct-btn" bindtap="onClosePassword">取消</view>
+          <view class="acct-btn primary" bindtap="onSubmitPassword">{{pwSaving ? '保存中…' : '保存密码'}}</view>
+        </view>
+        <view class="acct-msg">{{pwMsg}}</view>
+      </block>
+      <view class="sheet-done" bindtap="onCloseAccountMenu">关闭</view>
     </view>
   </view>
 </view>

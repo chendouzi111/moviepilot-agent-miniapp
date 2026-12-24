@@ -1,5 +1,8 @@
 {
-  "description": "MoviePilot 智能体微信小程序（账号登录 + 授信鉴权 + 连续会话）",
+  "description": "MP小程序直连版（MoviePilot 账号直连登录 + 授信鉴权 + 连续会话 + 小程序完整功能）",
+  "packOptions": {
+    "ignore": []
+  },
   "setting": {
     "urlCheck": true,
     "es6": true,
@@ -11,6 +14,6 @@
   "compileType": "miniprogram",
   "libVersion": "2.32.3",
   "appid": "touristappid",
-  "projectname": "moviepilot-agent-miniapp",
+  "projectname": "mp-miniapp-direct",
   "condition": {}
 }

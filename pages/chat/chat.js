@@ -2,16 +2,17 @@
 const config = require('../../utils/config');
 const auth = require('../../utils/auth');
 const api = require('../../utils/api');
+const themeUtil = require('../../utils/theme');
 const Utf8Stream = require('../../utils/utf8').Utf8Stream;
 
 const SSE_SPLIT = /\r?\n\r?\n/;
 const LOCAL_SUB_PREFIX = 'local-sub:';
 const LOCAL_PAGE_PREFIX = 'local-page:';
 const SEARCH_PAGE_SIZE = 6;
-// 微信订阅消息模板（在 utils/config.js 中填写 subscribeTemplateId）
+// 微信订阅消息模板（新电视剧订阅通知）
 const WX_SUBSCRIBE_TEMPLATE = config.subscribeTemplateId || '';
-// 每次打开小程序操作时，尽量把提醒次数补到 10 次（不常打开，攒着慢慢用）
-const AUTO_PUSH_TARGET = 10;
+// 提醒次数上限；每次点击小程序操作自动 +1，直到上限
+const AUTO_PUSH_TARGET = 200;
 
 // MoviePilot 前端的主题色板（与 MP 主题自定义里的预设颜色一致）
 const THEME_PALETTE = [
@@ -130,12 +131,29 @@ const FUNC_CARD_META = {
   siteKeep: { icon: '🛡️', title: '保号查询' },
   netCheck: { icon: '🌐', title: '网络状态' },
   plugins: { icon: '🧩', title: '插件管理' },
+  mpSettings: { icon: '⚙️', title: 'MP 设置' },
   sysStatus: { icon: '🩺', title: '系统状态' }
 };
 const FUNC_PAGE_SIZE = 10;
 const DL_PAUSED_STATES = ['paused', 'stopped', 'error', 'queued'];
-const NO_POSTER_KINDS = ['siteStatus', 'siteSignin', 'siteKeep', 'netCheck', 'plugins', 'sysStatus'];
-const ADMIN_ONLY_KINDS = ['siteStatus', 'siteSignin', 'siteKeep', 'netCheck', 'plugins', 'sysStatus'];
+const NO_POSTER_KINDS = ['siteStatus', 'siteSignin', 'siteKeep', 'netCheck', 'plugins', 'mpSettings', 'sysStatus'];
+const ADMIN_ONLY_KINDS = ['siteStatus', 'siteSignin', 'siteKeep', 'netCheck', 'plugins', 'mpSettings', 'sysStatus'];
+
+// MoviePilot 系统设置的常用分组（其余复杂/低频设置仍可在 MP 网页端修改）
+const MP_SETTING_GROUPS = [
+  { group: 'tmdb', title: 'TMDB 与元数据', desc: 'TMDB API Key、访问域名、语言、原图刮削' },
+  { group: 'subscriptions', title: '订阅设置', desc: '订阅搜索、RSS 刷新间隔、本地已存在检查' },
+  { group: 'downloads', title: '下载设置', desc: '下载字幕、临时文件后缀、种子标签' },
+  { group: 'transfer', title: '整理与文件', desc: '默认订阅、文件代理开关与超时' },
+  { group: 'network', title: '网络与代理', desc: '代理服务器、DoH 解析设置' },
+  { group: 'dependencies', title: 'GitHub 与依赖', desc: 'GitHub Token、加速代理、pip 代理' },
+  { group: 'media_metadata', title: '媒体识别', desc: '识别源、动漫类型、4K 背景图' },
+  { group: 'system_update', title: '系统更新', desc: 'MP 自动更新、站点资源更新' },
+  { group: 'plugins', title: '插件系统', desc: '插件自动更新、本地仓库路径' },
+  { group: 'database_backup', title: '数据库备份', desc: '备份计划、保留份数、升级前备份' },
+  { group: 'telemetry', title: '统计与分享', desc: '插件安装/订阅/识别分享开关' },
+  { group: 'security', title: '安全', desc: 'API 文档、允许主机、图片代理等' }
+];
 
 function buildMenuGroups(allowed, isAdmin) {
   const groups = [
@@ -164,13 +182,14 @@ function buildMenuGroups(allowed, isAdmin) {
         { key: 'siteStatus', icon: '🛰️', label: '站点状态', desc: '等级 · 分享率 · 做种 · 魔力' },
         { key: 'siteSignin', icon: '✅', label: '站点签到', desc: '一键签到并查看结果' },
         { key: 'siteKeep', icon: '🛡️', label: '保号查询', desc: '现场查询保号缺口' },
-        { key: 'netCheck', icon: '🌐', label: '网络状态', desc: '测试 NAS 访问 GitHub' }
+        { key: 'netCheck', icon: '🌐', label: '网络状态', desc: '测试 MoviePilot 访问 GitHub' }
       ]
     });
     groups.push({
       title: '系统',
       items: [
-        { key: 'plugins', icon: '🧩', label: '插件管理', desc: '启用 · 停用 · 重载插件' },
+        { key: 'mpSettings', icon: '⚙️', label: 'MP 设置', desc: '修改 MoviePilot 系统设置' },
+        { key: 'plugins', icon: '🧩', label: '插件管理', desc: '启用 · 停用 · 设置 · 重载' },
         { key: 'sysStatus', icon: '🩺', label: '系统状态', desc: '版本 · CPU · 内存 · 存储' }
       ]
     });
@@ -317,6 +336,184 @@ function fmtRuntime(sec) {
   return parts.join(' ') || (Math.floor(s % 60) + ' 秒');
 }
 
+const MP_SETTING_SCALAR_TYPES = ['str', 'string', 'int', 'integer', 'float', 'number', 'bool', 'boolean'];
+
+function formatSettingValue(value) {
+  if (value === null || value === undefined) return '（空）';
+  if (typeof value === 'boolean') return value ? '开启' : '关闭';
+  if (typeof value === 'object') return trimText(JSON.stringify(value), 60);
+  const text = String(value);
+  return text ? trimText(text, 80) : '（空）';
+}
+
+function mpSettingGroupRows() {
+  return MP_SETTING_GROUPS.map((g, i) => ({
+    key: 'sg' + i,
+    poster: '',
+    title: g.title,
+    meta: g.group,
+    status: '',
+    sub: g.desc,
+    progress: -1,
+    actions: [{ label: '查看', act: 'settingsGroup', arg: g.group }]
+  }));
+}
+
+function mpSettingRows(items, values) {
+  return (items || []).map((it, i) => {
+    const key = String(it.setting_key || '');
+    const type = String(it.declared_type || '').toLowerCase();
+    const scalar = MP_SETTING_SCALAR_TYPES.indexOf(type) >= 0;
+    const editable = scalar && it.generic_write_allowed !== false;
+    const rec = values ? values[key] : null;
+    const ok = !!(rec && rec.ok);
+    const raw = ok ? rec.value : undefined;
+    let status = '';
+    if (it.sensitive) status = '当前：已隐藏（敏感设置）';
+    else if (!scalar) status = '复杂结构，请在 MP 网页端查看';
+    else if (!values || !ok) status = '当前值读取失败';
+    else status = '当前：' + formatSettingValue(raw);
+    const lines = [];
+    let sub = String(it.description || '').trim();
+    if (sub && sub === String(it.label || '').trim()) sub = '';
+    if (!scalar) {
+      lines.push({ t: '此类设置是对象或列表，小程序里不提供修改，请到 MP 网页端设置里修改', warn: true });
+    }
+    return {
+      key: 'st_' + key + '_' + i,
+      poster: '',
+      title: String(it.label || key),
+      meta: [key, type || 'value'].filter(Boolean).join(' · '),
+      status,
+      sub: trimText(sub, 100),
+      lines,
+      progress: -1,
+      settingKey: key,
+      rawValue: raw,
+      settingType: type,
+      settingSensitive: !!it.sensitive,
+      actions: editable
+        ? (type === 'bool' || type === 'boolean'
+          ? [{ label: raw === true ? '关闭' : '开启', act: 'settingToggle', arg: key }]
+          : [{ label: '修改', act: 'settingEdit', arg: key }])
+        : []
+    };
+  });
+}
+
+function normalizeOptionItems(items) {
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  items.forEach((it) => {
+    if (it && typeof it === 'object') {
+      const value = it.value !== undefined ? it.value : (it.title !== undefined ? it.title : '');
+      const label = it.title !== undefined ? it.title : (it.label !== undefined ? it.label : String(value));
+      if (String(label) !== '') out.push({ label: String(label), value: value });
+    } else if (it !== undefined && it !== null) {
+      out.push({ label: String(it), value: it });
+    }
+  });
+  return out;
+}
+
+function collectFormNodes(nodes, out) {
+  (nodes || []).forEach((node) => {
+    if (!node || typeof node !== 'object') return;
+    const comp = String(node.component || '');
+    const props = node.props || {};
+    if (props.model) out.push({ comp: comp, props: props, key: String(props.model) });
+    if (Array.isArray(node.content)) collectFormNodes(node.content, out);
+  });
+}
+
+function buildPluginFields(conf, model, cfg) {
+  const nodes = [];
+  collectFormNodes(conf || [], nodes);
+  const modelObj = (model && typeof model === 'object') ? model : {};
+  const cfgObj = (cfg && typeof cfg === 'object') ? cfg : {};
+  const getVal = (key) => (modelObj[key] !== undefined ? modelObj[key] : cfgObj[key]);
+  const seen = {};
+  const fields = [];
+  nodes.forEach(({ comp, props, key }) => {
+    if (seen[key]) return;
+    const raw = getVal(key);
+    const label = String(props.label || key);
+    const hint = String(props.hint || '').trim();
+    const placeholder = String(props.placeholder || '');
+    const base = { key: key, label: label, hint: trimText(hint, 140), placeholder: placeholder };
+    if (comp === 'VSwitch' || comp === 'VCheckbox' || comp === 'VSwitchInput') {
+      seen[key] = true;
+      fields.push(Object.assign(base, { type: 'switch', value: raw === true || raw === 'true' || raw === 1 || raw === '1' }));
+      return;
+    }
+    if (comp === 'VSelect' || comp === 'VCombobox' || comp === 'VAutocomplete') {
+      const options = normalizeOptionItems(props.items);
+      if (!options.length) {
+        if (raw !== undefined && raw !== null && typeof raw !== 'object') {
+          seen[key] = true;
+          fields.push(Object.assign(base, { type: String(props.type || '') === 'password' ? 'password' : 'text', value: String(raw) }));
+        }
+        return;
+      }
+      seen[key] = true;
+      if (props.multiple) {
+        const arr = Array.isArray(raw) ? raw : (raw === undefined || raw === null || raw === '' ? [] : [raw]);
+        const selected = arr.map((x) => String(x));
+        const opts = options.map((o) => Object.assign({}, o, { checked: selected.indexOf(String(o.value)) >= 0 }));
+        fields.push(Object.assign(base, { type: 'multiselect', options: opts, value: opts.filter((o) => o.checked).map((o) => o.value) }));
+      } else {
+        const hit = options.filter((o) => String(o.value) === String(raw))[0];
+        const hitIdx = hit ? options.indexOf(hit) : -1;
+        fields.push(Object.assign(base, {
+          type: 'select',
+          options: options,
+          optionLabels: options.map((o) => o.label),
+          optionIndex: hitIdx >= 0 ? hitIdx : 0,
+          value: hit ? hit.value : (raw !== undefined && raw !== null ? raw : ''),
+          display: hit ? hit.label : (raw !== undefined && raw !== null ? String(raw) : '请选择')
+        }));
+      }
+      return;
+    }
+    if (comp === 'VTextarea') {
+      seen[key] = true;
+      fields.push(Object.assign(base, { type: 'textarea', value: raw === undefined || raw === null ? '' : (typeof raw === 'object' ? JSON.stringify(raw, null, 2) : String(raw)) }));
+      return;
+    }
+    if (comp === 'VSlider' || comp === 'VNumberInput' || comp === 'VTextField' || comp === 'VInput') {
+      if (raw !== undefined && raw !== null && typeof raw === 'object') return;
+      seen[key] = true;
+      const isPassword = String(props.type || '').toLowerCase() === 'password';
+      const isNumber = comp === 'VSlider' || comp === 'VNumberInput' || String(props.type || '').toLowerCase() === 'number' || typeof raw === 'number';
+      let type = 'text';
+      if (isPassword) type = 'password';
+      else if (isNumber) type = 'number';
+      fields.push(Object.assign(base, {
+        type: type,
+        value: raw === undefined || raw === null ? '' : String(raw),
+        valueType: isNumber ? 'number' : 'string'
+      }));
+    }
+  });
+  if (!fields.length) {
+    Object.keys(cfgObj).forEach((key) => {
+      const raw = cfgObj[key];
+      if (raw !== undefined && raw !== null && typeof raw === 'object') return;
+      if (fields.length >= 40) return;
+      const lower = key.toLowerCase();
+      const isSecret = lower.indexOf('secret') >= 0 || lower.indexOf('password') >= 0 || lower.indexOf('token') >= 0 || lower.indexOf('key') >= 0;
+      if (typeof raw === 'boolean') {
+        fields.push({ key: key, label: key, hint: '', placeholder: '', type: 'switch', value: raw });
+      } else if (typeof raw === 'number') {
+        fields.push({ key: key, label: key, hint: '', placeholder: '', type: 'number', value: String(raw), valueType: 'number' });
+      } else {
+        fields.push({ key: key, label: key, hint: '', placeholder: '', type: isSecret ? 'password' : 'text', value: raw === undefined || raw === null ? '' : String(raw), valueType: 'string' });
+      }
+    });
+  }
+  return fields;
+}
+
 function pluginRows(items) {
   return (items || []).map((it) => {
     const id = it.id || '';
@@ -337,6 +534,7 @@ function pluginRows(items) {
       lines,
       progress: -1,
       actions: [
+        { label: '设置', act: 'pluginConfig', arg: id },
         { label: it.enabled ? '停用' : '启用', act: 'pluginToggle', arg: id + ':' + (it.enabled ? '0' : '1'), danger: !!it.enabled },
         { label: '重载', act: 'pluginReload', arg: id }
       ]
@@ -477,6 +675,13 @@ Page({
     theme: 'light',
     themeStyle: '',
     customizerOpen: false,
+    accountMenuOpen: false,
+    passwordOpen: false,
+    pwCurrent: '',
+    pwNew: '',
+    pwConfirm: '',
+    pwMsg: '',
+    pwSaving: false,
     mode: 'basic',
     menuOpen: false,
     menuGroups: [],
@@ -493,7 +698,7 @@ Page({
     scrollIntoView: ''
   },
 
-  onLoad() {
+  onLoad(options) {
     if (!auth.getToken()) {
       wx.reLaunch({ url: '/pages/login/login' });
       return;
@@ -508,6 +713,8 @@ Page({
     this.stream = null;
     this.sseBuffer = '';
     this.streamDone = false;
+    this.streamAborted = false;
+    this.agentLoadSeq = 0;
     this.refreshPermission().then(() => {
       this.loadHistoryForMode();
       this.fetchNotices();
@@ -541,7 +748,7 @@ Page({
   refreshPermission() {
     const user = this.data.user || {};
     const prev = this.data.allowed;
-    return api.request({ url: '/api/v1/plugin/AgentTrust/check' })
+    return api.request({ url: '/api/v1/plugin/AgentTrustRelay/check' })
       .then((data) => {
         const allowed = !!(data && data.allowed);
         let roleText = '普通用户';
@@ -570,8 +777,12 @@ Page({
       });
   },
 
+  storageScope() {
+    return '';
+  },
+
   modeStorageKey() {
-    return 'mp_chat_mode_' + ((this.data.user || {}).user_name || 'user');
+    return 'mp_chat_mode_' + this.storageScope() + ((this.data.user || {}).user_name || 'user');
   },
 
   saveModePreference(mode) {
@@ -601,12 +812,26 @@ Page({
     this.loadLocalHistory();
   },
 
+  agentClearKey() {
+    return 'mp_agent_cleared_' + this.storageScope() + ((this.data.user || {}).user_name || 'user');
+  },
+
   // 智能体模式：加载最近一次 WebAgent 会话并继续使用同一个会话
   loadAgentHistory() {
     const me = (this.data.user || {}).user_name;
+    const loadSeq = (this.agentLoadSeq || 0) + 1;
+    this.agentLoadSeq = loadSeq;
+    let clearedAt = 0;
+    try { clearedAt = Number(wx.getStorageSync(this.agentClearKey()) || 0) || 0; } catch (e) { clearedAt = 0; }
     api.request({ url: '/api/v1/message/agent/sessions?page=1&count=30' })
       .then((list) => {
-        const arr = (list || []).filter((s) => !me || s.username === me);
+        if (loadSeq !== this.agentLoadSeq) return null;
+        const arr = (list || []).filter((s) => {
+          if (!s || (me && s.username !== me)) return false;
+          if (!clearedAt) return true;
+          const ts = Date.parse(s.updated_at || '') || 0;
+          return !ts || ts > clearedAt;
+        });
         arr.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
         if (!arr.length) {
           this.setData({ loading: false, messages: [] });
@@ -615,6 +840,7 @@ Page({
         const sid = arr[0].session_id;
         return api.request({ url: '/api/v1/message/agent/sessions/' + encodeURIComponent(sid) })
           .then((detail) => {
+            if (loadSeq !== this.agentLoadSeq) return;
             this.applyAgentDetail(detail, sid);
           });
       })
@@ -672,6 +898,10 @@ Page({
       clearTimeout(this.agentPollTimer);
       this.agentPollTimer = null;
     }
+    if (this.agentRecoverTimer) {
+      clearTimeout(this.agentRecoverTimer);
+      this.agentRecoverTimer = null;
+    }
   },
 
   // 停止正在执行的智能体任务
@@ -703,7 +933,7 @@ Page({
 
   // 传统模式：读取本机保存的对话记录
   localHistoryKey() {
-    return 'mp_local_chat_' + ((this.data.user || {}).user_name || 'user');
+    return 'mp_local_chat_' + this.storageScope() + ((this.data.user || {}).user_name || 'user');
   },
 
   loadLocalHistory() {
@@ -759,7 +989,7 @@ Page({
 
   // ===== 通知消息（订阅、下载开始、入库完成）=====
   noticeSeenKey() {
-    return 'mp_notice_seen_' + ((this.data.user || {}).user_name || 'user');
+    return 'mp_notice_seen_' + this.storageScope() + ((this.data.user || {}).user_name || 'user');
   },
 
   noticeSeenList() {
@@ -783,6 +1013,7 @@ Page({
     if (this.noticeTimer) return;
     this.noticeTimer = setInterval(() => {
       this.fetchNotices();
+      if (auth.getToken()) this.refreshPushStatus();
     }, 20000);
   },
 
@@ -802,7 +1033,7 @@ Page({
   // 拉取当前用户的通知：第一次只记录，之后新增的以消息形式插入对话
   fetchNotices() {
     if (this.data.sending || !auth.getToken()) return;
-    api.request({ url: '/api/v1/plugin/AgentTrust/notifications?limit=30' })
+    api.request({ url: '/api/v1/plugin/AgentTrustRelay/notifications?limit=30' })
       .then((data) => {
         const items = (data && data.items) || [];
         if (!items.length) return;
@@ -811,6 +1042,8 @@ Page({
           this.saveNoticeSeen(items.map((it) => it.key));
           return;
         }
+        // 通知气泡只在基础会话展示，智能体会话里不插入
+        if (this.data.mode !== 'basic') return;
         const known = {};
         seen.forEach((k) => { known[k] = true; });
         const fresh = items.filter((it) => it && it.key && !known[it.key]);
@@ -1063,6 +1296,8 @@ Page({
   streamChat(text) {
     this.sseBuffer = '';
     this.streamDone = false;
+    this.streamAborted = false;
+    this.pendingUserText = text;
     this.stream = new Utf8Stream();
     const payload = { text, echo_user: true };
     if (this.sessionId) payload.session_id = this.sessionId;
@@ -1119,6 +1354,7 @@ Page({
   },
 
   handleStreamEvent(evt) {
+    if (this.streamAborted) return;
     const type = evt.type;
     if (type === 'start') {
       if (evt.session_id) this.sessionId = evt.session_id;
@@ -1168,7 +1404,7 @@ Page({
   },
 
   finishStream(errorText) {
-    if (this.streamDone) return;
+    if (this.streamAborted || this.streamDone) return;
     this.streamDone = true;
     const messages = this.data.messages.slice();
     let idx = -1;
@@ -1197,7 +1433,7 @@ Page({
 
   // 上一轮任务还在执行时，新消息会被后端并入当前任务（steering）：显示排队提示并轮询最终结果
   finishSteering(evt) {
-    if (this.streamDone) return;
+    if (this.streamAborted || this.streamDone) return;
     this.streamDone = true;
     const content = (evt && evt.content) || '';
     const tip = '（已作为补充消息并入正在执行的上一轮任务' + (content ? '「' + content + '」' : '') + '，完成后会自动刷新结果）';
@@ -1214,6 +1450,7 @@ Page({
   },
 
   onStreamEnd(res) {
+    if (this.streamAborted) return;
     if (res && res.statusCode === 401) {
       auth.clearAuth();
       wx.reLaunch({ url: '/pages/login/login' });
@@ -1229,8 +1466,73 @@ Page({
   },
 
   onStreamFail(err) {
-    const msg = (err && err.errMsg) || '';
-    this.finishStream('网络中断' + (msg ? '：' + msg : ''));
+    if (this.streamAborted) return;
+    if (this.data.mode === 'agent' && this.data.allowed) {
+      this.recoverAgentAfterInterruption();
+      return;
+    }
+    this.finishStream('请求中断，请稍后重试');
+  },
+
+  // 手机端流式连接被中断（离开小程序/锁屏/切网络）时，服务端任务通常还在跑：
+  // 不显示错误气泡，改为自动拉取会话详情并轮询到完成。
+  recoverAgentAfterInterruption() {
+    if (this.streamAborted || this.streamDone) return;
+    this.streamDone = true;
+    const messages = this.data.messages.slice();
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant' && messages[i].status === 'streaming') {
+        messages[i] = Object.assign({}, messages[i], { content: '正在获取回复…', status: 'streaming' });
+        break;
+      }
+    }
+    this.setData({ messages, sending: false, agentBusy: true });
+    this.scrollToBottom();
+    this.recoverAgentSession(0);
+  },
+
+  recoverAgentSession(attempt) {
+    if (this.data.mode !== 'agent') return;
+    const retryLater = () => {
+      if (attempt >= 40) {
+        const messages = this.data.messages.map((m) => (
+          m.role === 'assistant' && m.status === 'streaming'
+            ? Object.assign({}, m, { status: 'done', content: '暂时未获取到回复，请重新打开会话查看结果。' })
+            : m
+        ));
+        this.setData({ messages, agentBusy: false });
+        return;
+      }
+      this.agentRecoverTimer = setTimeout(() => this.recoverAgentSession(attempt + 1), 3000);
+    };
+    const pending = collapseNewlines(this.pendingUserText || '').trim();
+    const handleDetail = (detail) => {
+      if (!detail) { retryLater(); return; }
+      const msgs = (detail && detail.messages) || [];
+      const hasPending = !pending || msgs.some((m) => (
+        m && m.role === 'user' && collapseNewlines(m.content || '').trim().indexOf(pending.slice(0, 20)) >= 0
+      ));
+      if (!hasPending) { retryLater(); return; }
+      this.applyAgentDetail(detail, detail.session_id || this.sessionId);
+    };
+    const fetchDetail = (sid) => {
+      api.request({ url: '/api/v1/message/agent/sessions/' + encodeURIComponent(sid) })
+        .then(handleDetail)
+        .catch(retryLater);
+    };
+    if (this.sessionId) {
+      fetchDetail(this.sessionId);
+      return;
+    }
+    api.request({ url: '/api/v1/message/agent/sessions?page=1&count=20' })
+      .then((list) => {
+        const me = (this.data.user || {}).user_name;
+        const arr = (list || []).filter((s) => !me || s.username === me);
+        arr.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+        if (!arr.length) { retryLater(); return; }
+        fetchDetail(arr[0].session_id);
+      })
+      .catch(retryLater);
   },
 
   // 点击选择卡片按钮：普通用户走本地订阅/翻页，其他走 MP 的智能体回调
@@ -1300,34 +1602,11 @@ Page({
     }
   },
 
-  // 初始化主题配置（兼容旧版 mp_theme = night）
+  // 初始化全局主题配置
   initTheme() {
-    const cfg = { mode: 'light', primary: '#8D51F9' };
-    try {
-      const raw = wx.getStorageSync('mp_theme_cfg');
-      if (raw && typeof raw === 'object') {
-        cfg.mode = (raw.mode === 'dark' || raw.mode === 'auto') ? raw.mode : 'light';
-        cfg.primary = normalizeHex(raw.primary) || '#8D51F9';
-      } else if (wx.getStorageSync('mp_theme') === 'night') {
-        cfg.mode = 'dark';
-      }
-    } catch (e) {
-      // 读取失败时使用默认主题
-    }
-    this.themeCfg = cfg;
+    this.themeCfg = themeUtil.load();
     this.applyTheme();
-    // 监听器只注册一次，页面重进不重复挂载
-    if (typeof wx.onThemeChange === 'function' && typeof getApp === 'function' && typeof getCurrentPages === 'function') {
-      const app = getApp();
-      if (app && !app.__mpThemeHooked) {
-        app.__mpThemeHooked = true;
-        wx.onThemeChange(() => {
-          const pages = getCurrentPages();
-          const cur = pages[pages.length - 1];
-          if (cur && cur.themeCfg && cur.themeCfg.mode === 'auto' && typeof cur.applyTheme === 'function') cur.applyTheme();
-        });
-      }
-    }
+    themeUtil.hookSystem(this);
   },
 
   // 读取系统当前的外观（浅色 / 深色）
@@ -1340,26 +1619,14 @@ Page({
     }
   },
 
-  // 应用主题：外观模式 + 主题色
+  // 应用主题：外观模式 + 主题色（全局生效，所有页面共用）
   applyTheme() {
-    const cfg = this.themeCfg || { mode: 'light', primary: '#8D51F9' };
-    let mode = cfg.mode;
-    if (mode === 'auto') mode = this.systemTheme();
-    const night = mode === 'dark';
-    this.setData({
-      theme: night ? 'night' : 'light',
-      themeStyle: buildThemeStyle(cfg, night)
-    });
-    this.applyNavBarColor(night ? 'night' : 'light');
+    themeUtil.applyToPage(this);
   },
 
   // 保存主题配置并立即生效
   saveThemeCfg() {
-    try {
-      wx.setStorageSync('mp_theme_cfg', this.themeCfg);
-    } catch (e) {
-      // 忽略存储失败
-    }
+    this.themeCfg = themeUtil.save(this.themeCfg);
     this.applyTheme();
   },
 
@@ -1393,7 +1660,7 @@ Page({
     this.saveThemeCfg();
   },
 
-  // 微信订阅消息：用 wx.login 的 code 绑定 openid（服务端换取），并刷新剩余推送次数
+  // 微信订阅消息：用 wx.login 的 code 绑定用户标识（服务端换取），并刷新剩余推送次数
   bindWechat() {
     if (this.wxBound) {
       this.refreshPushStatus();
@@ -1405,14 +1672,14 @@ Page({
       success: (res) => {
         const code = (res && res.code) || '';
         if (!code) return;
-        api.request({ url: '/api/v1/plugin/AgentTrust/wx/bind', method: 'POST', data: { code } })
+        api.request({ url: '/api/v1/plugin/AgentTrustRelay/wx/bind', method: 'POST', data: { code } })
           .catch(() => {});
       }
     });
   },
 
   refreshPushStatus() {
-    api.request({ url: '/api/v1/plugin/AgentTrust/wx/status' })
+    api.request({ url: '/api/v1/plugin/AgentTrustRelay/wx/status' })
       .then((data) => {
         if (!data) return;
         this.setData({
@@ -1451,24 +1718,21 @@ Page({
   // - 已勾选「总是保持以上选择」：本次点击直接并发补到 10 次（不弹窗）
   // - 还没勾选：本次打开只自动弹一次授权框，拒绝后本次打开不再打扰
   maybeAutoTopupPush() {
-    if (!WX_SUBSCRIBE_TEMPLATE) return;
-    if (!this.data.pushReady || typeof wx.requestSubscribeMessage !== 'function') return;
+    if (!WX_SUBSCRIBE_TEMPLATE || !this.data.pushReady || typeof wx.requestSubscribeMessage !== 'function') return;
     if (Number(this.data.pushQuota || 0) >= AUTO_PUSH_TARGET) return;
     if (this._pushBusy || this._pushDeniedSession) return;
     if (!this.pushAlways && this._pushAttempted) return;
     if (!this.pushAlways) this._pushAttempted = true;
-    this.requestPushSubscription(true, !!this.pushAlways);
+    this.requestPushSubscription(true, false);
   },
 
-  // 请求订阅消息授权。burst=true 时同步并发请求多不弹窗（需已勾选“总是允许”），一次补到 10 次
+  // 每次点击/操作请求 1 次订阅授权；已勾选“总是允许”时后续点击自动 +1，上限 200
   requestPushSubscription(auto, burst) {
-    if (!WX_SUBSCRIBE_TEMPLATE) return;
     if (!this.data.pushReady || typeof wx.requestSubscribeMessage !== 'function') return;
     if (this._pushBusy) return;
     const quota = Number(this.data.pushQuota || 0);
-    const need = burst ? Math.max(0, AUTO_PUSH_TARGET - quota) : 1;
-    if (need <= 0) return;
-    const attempts = Math.min(need, AUTO_PUSH_TARGET);
+    if (quota >= AUTO_PUSH_TARGET) return;
+    const attempts = 1;
     this._pushBusy = true;
     let finished = 0;
     let accepted = 0;
@@ -1494,9 +1758,9 @@ Page({
           const status = res && res[WX_SUBSCRIBE_TEMPLATE];
           if (status === 'accept' || status === 'acceptWithAlert' || status === 'acceptWithAudio') {
             accepted += 1;
-            const optimistic = Math.min(50, Number(this.data.pushQuota || 0) + 1);
+            const optimistic = Math.min(AUTO_PUSH_TARGET, Number(this.data.pushQuota || 0) + 1);
             this.setData({ pushQuota: optimistic });
-            api.request({ url: '/api/v1/plugin/AgentTrust/wx/quota', method: 'POST', data: { count: 1 } })
+            api.request({ url: '/api/v1/plugin/AgentTrustRelay/wx/quota', method: 'POST', data: { count: 1 } })
               .then((data) => {
                 const latest = Number((data && data.quota) || 0);
                 if (latest > Number(this.data.pushQuota || 0)) this.setData({ pushQuota: latest });
@@ -1506,9 +1770,9 @@ Page({
               });
             if (auto && !this.pushAlways) {
               this._pushAttempted = true;
-              // 这次如果勾了「总是保持」，后续点击就能自动补满
+              // 这次如果勾了「总是保持」，后续点击就能自动 +1
               setTimeout(() => this.checkPushAlways(), 300);
-              if (burst === false) wx.showToast({ title: '已开启 1 次提醒；勾选「总是保持以上选择」可自动补满 10 次', icon: 'none', duration: 3000 });
+              wx.showToast({ title: '已开启 1 次提醒；勾选「总是保持以上选择」后每次点击自动 +1', icon: 'none', duration: 3000 });
             }
           } else if (status === 'reject') {
             if (auto) this._pushDeniedSession = true;
@@ -1527,12 +1791,8 @@ Page({
     }
   },
 
-  // 点击 🔔：手动补充提醒次数（已勾选“总是允许”时直接补满 10 次）
+  // 点击 🔔：手动补充 1 次提醒次数
   onEnablePush() {
-    if (!WX_SUBSCRIBE_TEMPLATE) {
-      wx.showToast({ title: '未配置订阅消息模板 ID', icon: 'none' });
-      return;
-    }
     if (!this.data.pushReady) {
       wx.showToast({ title: '微信推送还没配置好', icon: 'none' });
       return;
@@ -1542,7 +1802,7 @@ Page({
       return;
     }
     this.checkPushAlways();
-    this.requestPushSubscription(false, !!this.pushAlways);
+    this.requestPushSubscription(false, false);
   },
 
   // ===== 功能面板 / 智能体切换 / 功能卡片 =====
@@ -1629,6 +1889,7 @@ Page({
     this.saveModePreference('basic');
     this.setData({ mode: 'basic', loading: true, menuOpen: false, messages: [], agentBusy: false });
     this.loadLocalHistory();
+    setTimeout(() => this.fetchNotices(), 300);
   },
 
   // 打开一张功能卡片（聊天流里的卡片气泡）
@@ -1642,7 +1903,9 @@ Page({
     else if (kind === 'siteKeep') actionBtn = { label: '开始查询', act: 'siteKeep' };
     else if (kind === 'netCheck') actionBtn = { label: '开始测试', act: 'netCheck' };
     const func = { kind, icon: meta.icon, title: meta.title, loading: true, error: '', page: 1, hasMore: false, rows: [], total: 0, noPoster, actionBtn };
-    const messages = this.data.messages.concat([
+    // 同一时间只保留一张功能卡片：打开新功能时自动关闭之前的功能卡片
+    const kept = this.data.messages.filter((m) => !m.func);
+    const messages = kept.concat([
       { key, role: 'assistant', content: '', status: 'done', choices: [], cards: [], func }
     ]);
     this.setData({ messages });
@@ -1671,11 +1934,12 @@ Page({
     if (base === 'subs') request = api.request({ url: '/api/v1/subscribe/?page=' + page + '&count=' + FUNC_PAGE_SIZE });
     else if (base === 'downloads') request = api.request({ url: '/api/v1/download/?page=' + page + '&count=' + FUNC_PAGE_SIZE });
     else if (base === 'history') request = api.request({ url: '/api/v1/history/transfer?page=' + page + '&count=' + FUNC_PAGE_SIZE });
-    else if (base === 'siteStatus') request = api.request({ url: '/api/v1/plugin/AgentTrust/site/status', timeout: 40000 });
-    else if (base === 'siteKeep') request = api.request({ url: '/api/v1/plugin/AgentTrust/site/keep/result', timeout: 40000 });
-    else if (base === 'siteSignin') request = api.request({ url: '/api/v1/plugin/AgentTrust/site/signin/result', timeout: 30000 });
-    else if (base === 'plugins') request = api.request({ url: '/api/v1/plugin/AgentTrust/admin/plugins?page=' + page + '&count=' + FUNC_PAGE_SIZE, timeout: 40000 });
-    else if (base === 'sysStatus') request = api.request({ url: '/api/v1/plugin/AgentTrust/admin/system', timeout: 40000 });
+    else if (base === 'siteStatus') request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/site/status', timeout: 40000 });
+    else if (base === 'siteKeep') request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/site/keep/result', timeout: 40000 });
+    else if (base === 'siteSignin') request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/site/signin/result', timeout: 30000 });
+    else if (base === 'plugins') request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/admin/plugins?page=' + page + '&count=' + FUNC_PAGE_SIZE, timeout: 40000 });
+    else if (base === 'mpSettings') request = Promise.resolve({ __mpGroups: true });
+    else if (base === 'sysStatus') request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/admin/system', timeout: 40000 });
     else request = Promise.reject(new Error('暂不支持的功能'));
     request.then((data) => {
       if (base !== 'downloads') return { data, subs: [] };
@@ -1776,6 +2040,9 @@ Page({
         total = Number(data && data.total) || 0;
         rows = pluginRows(list);
         hasMore = list.length >= FUNC_PAGE_SIZE && page * FUNC_PAGE_SIZE < total;
+      } else if (base === 'mpSettings') {
+        rows = mpSettingGroupRows();
+        hasMore = false;
       } else if (base === 'sysStatus') {
         rows = sysRows(data || {});
         hasMore = false;
@@ -1787,6 +2054,7 @@ Page({
       else if (base === 'siteSignin') emptyText = '还没有签到记录';
       else if (base === 'siteKeep') emptyText = '点「开始查询」现场查询保号数据';
       else if (base === 'plugins') emptyText = '没有已安装的插件';
+      else if (base === 'mpSettings') emptyText = '暂无可修改的设置分组';
       else if (base === 'sysStatus') emptyText = '暂无系统状态数据';
       else emptyText = '暂无站点数据';
       this.patchFuncCard(key, (f) => {
@@ -1796,6 +2064,12 @@ Page({
         f.hasMore = hasMore;
         f.total = total;
         f.error = rows.length ? '' : emptyText;
+        if (base === 'mpSettings') {
+          f.group = '';
+          f.groupTitle = '';
+          f.actionBtn = null;
+          f.form = null;
+        }
       });
     }).catch((err) => {
       this.patchFuncCard(key, (f) => {
@@ -1805,9 +2079,134 @@ Page({
     });
   },
 
-  // 插件启用 / 重载：操作后刷新插件列表卡片
+  // 打开 MP 设置分组：读取该组设置及当前值
+  openSettingsGroup(key, group) {
+    const def = MP_SETTING_GROUPS.filter((g) => g.group === group)[0] || { group: group, title: group };
+    this.patchFuncCard(key, (f) => {
+      f.loading = true;
+      f.error = '';
+      f.form = null;
+      f.confirm = null;
+      f.group = group;
+      f.groupTitle = def.title;
+      f.actionBtn = { label: '返回分组', act: 'settingsGroups' };
+      f.rows = [];
+      f.hasMore = false;
+      f.total = 0;
+      f.page = 1;
+    });
+    api.request({ url: '/api/v1/system/settings/catalog?group=' + encodeURIComponent(group) + '&limit=100', timeout: 30000 })
+      .then((data) => {
+        const items = (data && data.settings) || [];
+        const needValue = items.filter((it) => !it.sensitive && MP_SETTING_SCALAR_TYPES.indexOf(String(it.declared_type || '').toLowerCase()) >= 0);
+        return Promise.all(needValue.map((it) => {
+          const sk = String(it.setting_key || '');
+          return api.request({ url: '/api/v1/system/setting/' + encodeURIComponent(sk), timeout: 20000 })
+            .then((res) => ({ key: sk, ok: true, value: res && res.value }))
+            .catch(() => ({ key: sk, ok: false }));
+        })).then((vals) => {
+          const map = {};
+          vals.forEach((v) => { map[v.key] = v; });
+          return { items: items, map: map };
+        });
+      })
+      .then((pack) => {
+        const rows = mpSettingRows(pack.items, pack.map);
+        this.patchFuncCard(key, (f) => {
+          f.loading = false;
+          f.rows = rows;
+          f.error = rows.length ? '' : '该分组没有可显示的设置';
+        });
+      })
+      .catch((err) => {
+        this.patchFuncCard(key, (f) => { f.loading = false; f.error = (err && err.message) || '读取设置失败'; });
+      });
+  },
+
+  // 读取插件配置表单，渲染在插件管理卡片内（不新开板块）
+  loadPluginConfig(key, pluginId) {
+    if (!pluginId) return;
+    this.patchFuncCard(key, (f) => { f.loading = true; f.error = ''; f.confirm = null; });
+    const enc = encodeURIComponent(pluginId);
+    Promise.all([
+      api.request({ url: '/api/v1/plugin/form/' + enc, timeout: 30000 }).catch(() => null),
+      api.request({ url: '/api/v1/plugin/' + enc, timeout: 20000 })
+    ]).then((pair) => {
+      const form = pair[0];
+      const config = pair[1];
+      if (!config || typeof config !== 'object') throw new Error('读取插件配置失败');
+      const fields = buildPluginFields(form && form.conf, form && form.model, config);
+      this.patchFuncCard(key, (f) => {
+        f.loading = false;
+        f.form = {
+          mode: 'plugin',
+          pluginId: pluginId,
+          title: '插件设置 · ' + pluginId,
+          fields: fields,
+          baseConfig: config,
+          error: fields.length ? '' : '该插件没有可在小程序里编辑的配置项'
+        };
+      });
+    }).catch((err) => {
+      this.patchFuncCard(key, (f) => { f.loading = false; f.error = (err && err.message) || '读取插件设置失败'; });
+      wx.showToast({ title: (err && err.message) || '读取设置失败', icon: 'none' });
+    });
+  },
+
+  saveMpSetting(key, settingKey, value) {
+    return api.request({
+      url: '/api/v1/system/setting/' + encodeURIComponent(settingKey),
+      method: 'POST',
+      data: JSON.stringify(value),
+      timeout: 30000
+    });
+  },
+
+  onFormInput(e) {
+    const ds = e.currentTarget.dataset || {};
+    const idx = Number(ds.idx);
+    const val = (e.detail && e.detail.value !== undefined) ? e.detail.value : '';
+    this.patchFuncCard(ds.msg, (f) => {
+      if (f.form && f.form.fields[idx]) f.form.fields[idx].value = val;
+    });
+  },
+
+  onFormSwitch(e) {
+    const ds = e.currentTarget.dataset || {};
+    const idx = Number(ds.idx);
+    this.patchFuncCard(ds.msg, (f) => {
+      if (f.form && f.form.fields[idx]) f.form.fields[idx].value = !f.form.fields[idx].value;
+    });
+  },
+
+  onFormPicker(e) {
+    const ds = e.currentTarget.dataset || {};
+    const idx = Number(ds.idx);
+    const optIdx = Number(e.detail && e.detail.value) || 0;
+    this.patchFuncCard(ds.msg, (f) => {
+      const field = f.form && f.form.fields[idx];
+      if (!field || !field.options || !field.options[optIdx]) return;
+      const opt = field.options[optIdx];
+      field.value = opt.value;
+      field.display = opt.label;
+      field.optionIndex = optIdx;
+    });
+  },
+
+  onFormOptionTap(e) {
+    const ds = e.currentTarget.dataset || {};
+    const idx = Number(ds.idx);
+    const optIdx = Number(ds.oidx);
+    this.patchFuncCard(ds.msg, (f) => {
+      const field = f.form && f.form.fields[idx];
+      if (!field || !field.options || !field.options[optIdx]) return;
+      field.options[optIdx].checked = !field.options[optIdx].checked;
+      field.value = field.options.filter((o) => o.checked).map((o) => o.value);
+    });
+  },
+
   pluginAction(key, mode, pluginId, enabled) {
-    const base = '/api/v1/plugin/AgentTrust/admin/plugin/';
+    const base = '/api/v1/plugin/AgentTrustRelay/admin/plugin/';
     const url = mode === 'reload'
       ? base + 'reload?id=' + encodeURIComponent(pluginId)
       : base + 'toggle?id=' + encodeURIComponent(pluginId) + '&enabled=' + (enabled ? '1' : '0');
@@ -1828,8 +2227,8 @@ Page({
   // 站点签到 / 保号现场查询：启动后台任务并轮询结果
   runSiteAction(key, act) {
     const urls = {
-      siteSignin: '/api/v1/plugin/AgentTrust/site/signin/start',
-      siteKeep: '/api/v1/plugin/AgentTrust/site/keep/start'
+      siteSignin: '/api/v1/plugin/AgentTrustRelay/site/signin/start',
+      siteKeep: '/api/v1/plugin/AgentTrustRelay/site/keep/start'
     };
     const startUrl = urls[act] || urls.siteSignin;
     this.patchFuncCard(key, (f) => { f.loading = true; f.error = ''; });
@@ -1844,12 +2243,14 @@ Page({
 
   pollSiteAction(key, act, attempt) {
     const urls = {
-      siteSignin: '/api/v1/plugin/AgentTrust/site/signin/result',
-      siteKeep: '/api/v1/plugin/AgentTrust/site/keep/result'
+      siteSignin: '/api/v1/plugin/AgentTrustRelay/site/signin/result',
+      siteKeep: '/api/v1/plugin/AgentTrustRelay/site/keep/result'
     };
     const resultUrl = urls[act] || urls.siteSignin;
     api.request({ url: resultUrl, timeout: 30000 })
       .then((data) => {
+        // 旧卡片已被新功能自动关闭时，停止继续轮询和回写
+        if (!this.data.messages.some((m) => m.key === key && m.func)) return;
         const running = !!(data && data.running);
         const items = (data && data.items) || [];
         let rows = [];
@@ -1882,7 +2283,7 @@ Page({
     const hit = this.data.messages.filter((m) => m.key === key && m.func)[0];
     if (!hit) return;
     const func = hit.func;
-    const busyActs = ['page', 'confirm', 'siteSignin', 'siteKeep', 'netCheck', 'pluginToggle', 'pluginReload'];
+    const busyActs = ['page', 'confirm', 'siteSignin', 'siteKeep', 'netCheck', 'pluginToggle', 'pluginReload', 'pluginConfig', 'formSave', 'settingToggle'];
     if (func.loading && busyActs.indexOf(act) >= 0) return;
     if (act === 'close') {
       const messages = this.data.messages.filter((m) => m.key !== key);
@@ -1929,7 +2330,7 @@ Page({
       } else if (confirm.type === 'delDl') {
         request = api.request({ url: '/api/v1/download/' + confirm.arg, method: 'DELETE' });
       } else if (confirm.type === 'pluginOff') {
-        request = api.request({ url: '/api/v1/plugin/AgentTrust/admin/plugin/toggle?id=' + encodeURIComponent(confirm.arg) + '&enabled=0', method: 'POST', timeout: 40000 });
+        request = api.request({ url: '/api/v1/plugin/AgentTrustRelay/admin/plugin/toggle?id=' + encodeURIComponent(confirm.arg) + '&enabled=0', method: 'POST', timeout: 40000 });
       }
       if (!request) return;
       const toastTitle = confirm.type === 'pluginOff' ? '已停用' : '已删除';
@@ -1962,13 +2363,149 @@ Page({
       this.pluginAction(key, 'reload', arg, false);
       return;
     }
+    if (act === 'pluginConfig') {
+      if (!arg) return;
+      this.loadPluginConfig(key, arg);
+      return;
+    }
+    if (act === 'settingsGroup') {
+      if (!arg) return;
+      this.openSettingsGroup(key, arg);
+      return;
+    }
+    if (act === 'settingsGroups') {
+      this.fetchFuncCard(key, 'mpSettings', 1);
+      return;
+    }
+    if (act === 'settingEdit') {
+      const row = (func.rows || []).filter((r) => r.settingKey === arg)[0];
+      if (!row) return;
+      const st = String(row.settingType || '').toLowerCase();
+      const numeric = st === 'int' || st === 'integer' || st === 'float' || st === 'number';
+      let val = '';
+      if (!row.settingSensitive) {
+        val = (row.rawValue === undefined || row.rawValue === null) ? '' : String(row.rawValue);
+      }
+      const hint = row.meta + (row.settingSensitive ? ' · 当前值已隐藏，请输入新值' : '');
+      this.patchFuncCard(key, (f) => {
+        f.confirm = null;
+        f.form = {
+          mode: 'setting',
+          title: '修改设置',
+          settingKey: row.settingKey,
+          settingType: row.settingType,
+          settingSensitive: !!row.settingSensitive,
+          group: func.group || '',
+          fields: [{
+            key: 'value',
+            label: row.title,
+            type: numeric ? 'number' : 'text',
+            hint: hint,
+            placeholder: row.settingSensitive ? '输入新值' : '输入新的设置值',
+            value: val
+          }]
+        };
+      });
+      return;
+    }
+    if (act === 'settingToggle') {
+      const row = (func.rows || []).filter((r) => r.settingKey === arg)[0];
+      if (!row) return;
+      const next = !(row.rawValue === true);
+      this.patchFuncCard(key, (f) => { f.loading = true; f.form = null; });
+      this.saveMpSetting(key, row.settingKey, next).then(() => {
+        wx.showToast({ title: '已保存', icon: 'success' });
+        this.openSettingsGroup(key, func.group || '');
+      }).catch((err) => {
+        this.patchFuncCard(key, (f) => { f.loading = false; f.error = (err && err.message) || '保存失败'; });
+        wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
+      });
+      return;
+    }
+    if (act === 'formCancel') {
+      this.patchFuncCard(key, (f) => { f.form = null; });
+      return;
+    }
+    if (act === 'formSave') {
+      const form = func.form;
+      if (!form || func.loading) return;
+      if (form.mode === 'setting') {
+        const field = (form.fields || [])[0] || {};
+        let value = field.value;
+        if (form.settingSensitive && String(value === undefined || value === null ? '' : value).trim() === '') {
+          wx.showToast({ title: '请输入新值', icon: 'none' });
+          return;
+        }
+        const st = String(form.settingType || '').toLowerCase();
+        if (st === 'int' || st === 'integer' || st === 'float' || st === 'number') {
+          const text = String(value === undefined || value === null ? '' : value).trim();
+          const num = Number(text);
+          if (text === '' || !isFinite(num)) {
+            wx.showToast({ title: '请输入数字', icon: 'none' });
+            return;
+          }
+          value = (st === 'int' || st === 'integer') ? Math.trunc(num) : num;
+        } else if (st === 'bool' || st === 'boolean') {
+          value = value === true || value === 'true' || value === 1 || value === '1';
+        } else {
+          value = value === undefined || value === null ? '' : String(value);
+        }
+        const group = func.group || form.group || '';
+        this.patchFuncCard(key, (f) => { f.loading = true; });
+        this.saveMpSetting(key, form.settingKey, value).then(() => {
+          wx.showToast({ title: '已保存', icon: 'success' });
+          this.openSettingsGroup(key, group);
+        }).catch((err) => {
+          this.patchFuncCard(key, (f) => { f.loading = false; f.error = (err && err.message) || '保存失败'; });
+          wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
+        });
+        return;
+      }
+      if (form.mode === 'plugin') {
+        const values = {};
+        (form.fields || []).forEach((fld) => {
+          let v = fld.value;
+          if (fld.type === 'switch') v = !!v;
+          else if (fld.type === 'number') {
+            const s = String(v === undefined || v === null ? '' : v).trim();
+            const n = Number(s);
+            v = (s !== '' && isFinite(n)) ? n : 0;
+          } else if (fld.type === 'multiselect') {
+            v = Array.isArray(v) ? v : [];
+          } else if (fld.type === 'select') {
+            v = fld.value;
+          } else {
+            v = (v === undefined || v === null) ? '' : String(v);
+          }
+          if (fld.key) values[fld.key] = v;
+        });
+        const full = Object.assign({}, form.baseConfig || {}, values);
+        this.patchFuncCard(key, (f) => { f.loading = true; });
+        api.request({
+          url: '/api/v1/plugin/' + encodeURIComponent(form.pluginId),
+          method: 'PUT',
+          data: full,
+          timeout: 40000
+        }).then(() => {
+          wx.showToast({ title: '已保存', icon: 'success' });
+          const page = func.page || 1;
+          this.patchFuncCard(key, (f) => { f.form = null; });
+          this.fetchFuncCard(key, 'plugins', page);
+        }).catch((err) => {
+          this.patchFuncCard(key, (f) => { f.loading = false; });
+          wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
+        });
+        return;
+      }
+      return;
+    }
     if (act === 'siteSignin' || act === 'siteKeep') {
       this.runSiteAction(key, act);
       return;
     }
     if (act === 'netCheck') {
       this.patchFuncCard(key, (f) => { f.loading = true; f.error = ''; });
-      api.request({ url: '/api/v1/plugin/AgentTrust/net/check', method: 'POST', timeout: 60000 })
+      api.request({ url: '/api/v1/plugin/AgentTrustRelay/net/check', method: 'POST', timeout: 60000 })
         .then((data) => {
           const rows = netRows((data && data.items) || []);
           this.patchFuncCard(key, (f) => {
@@ -2017,6 +2554,127 @@ Page({
       };
       request(0);
     }
+  },
+
+  onClearChat() {
+    const isAgent = this.data.mode === 'agent';
+    wx.showModal({
+      title: '清空聊天内容',
+      content: isAgent ? '确定清空当前智能体会话吗？当前会话记录会一并删除，下一次发言将开启新会话。' : '确定清空本机保存的基础聊天内容吗？',
+      confirmText: '清空',
+      confirmColor: '#C0392B',
+      success: (res) => {
+        if (!res || !res.confirm) return;
+        this.stopAgentPolling();
+        this.agentLoadSeq = (this.agentLoadSeq || 0) + 1;
+        this.msgSeq = 0;
+        this.choiceSeq = 0;
+        this.cardSeq = 0;
+        this.stopNoticeTimer();
+        this.setData({ inputValue: '', sending: false, loading: false, agentBusy: false, scrollIntoView: '', messages: [] }, () => {
+          this.setData({ scrollIntoView: 'msg-bottom' });
+        });
+        if (isAgent) {
+          const sid = this.sessionId;
+          this.sessionId = '';
+          this.sessionProcessing = false;
+          this.streamAborted = true;
+          this.streamDone = true;
+          this.pendingUserText = '';
+          try { wx.setStorageSync(this.agentClearKey(), Date.now()); } catch (e) { /* ignore */ }
+          if (sid) {
+            const url = '/api/v1/message/agent/sessions/' + encodeURIComponent(sid);
+            api.request({ url: url + '/stop', method: 'POST', timeout: 15000 })
+              .catch(() => {})
+              .then(() => api.request({ url: url, method: 'DELETE', timeout: 15000 }))
+              .catch(() => {});
+          }
+        } else {
+          try { wx.removeStorageSync(this.localHistoryKey()); } catch (e) { /* ignore */ }
+        }
+        if (auth.getToken()) this.startNoticeTimer();
+        wx.showToast({ title: '已清空', icon: 'success' });
+      }
+    });
+  },
+
+  onOpenAccountMenu() {
+    this.setData({ accountMenuOpen: true, passwordOpen: false, pwMsg: '' });
+  },
+
+  onCloseAccountMenu() {
+    this.setData({
+      accountMenuOpen: false, passwordOpen: false,
+      pwCurrent: '', pwNew: '', pwConfirm: '', pwMsg: '', pwSaving: false
+    });
+  },
+
+  onOpenPassword() {
+    this.setData({ passwordOpen: true, pwCurrent: '', pwNew: '', pwConfirm: '', pwMsg: '' });
+  },
+
+  onClosePassword() {
+    this.setData({ passwordOpen: false, pwCurrent: '', pwNew: '', pwConfirm: '', pwMsg: '' });
+  },
+
+  onPwCurrentInput(e) { this.setData({ pwCurrent: e.detail.value, pwMsg: '' }); },
+  onPwNewInput(e) { this.setData({ pwNew: e.detail.value, pwMsg: '' }); },
+  onPwConfirmInput(e) { this.setData({ pwConfirm: e.detail.value, pwMsg: '' }); },
+
+  onSubmitPassword() {
+    if (this.data.pwSaving) return;
+    const current = String(this.data.pwCurrent || '');
+    const next = String(this.data.pwNew || '');
+    const confirm = String(this.data.pwConfirm || '');
+    if (!current) { this.setData({ pwMsg: '请输入当前密码' }); return; }
+    if (!next) { this.setData({ pwMsg: '请输入新密码' }); return; }
+    if (next !== confirm) { this.setData({ pwMsg: '两次输入的新密码不一致' }); return; }
+    const username = String((this.data.user || {}).user_name || '');
+    const body = 'username=' + encodeURIComponent(username) + '&password=' + encodeURIComponent(current);
+    this.setData({ pwSaving: true, pwMsg: '' });
+    const verify = () => new Promise((resolve, reject) => {
+      wx.request({
+        url: config.baseUrl + '/api/v1/login/access-token', method: 'POST',
+        header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        data: body, timeout: 30000,
+        success: (res) => {
+          if (res.statusCode === 200 && res.data && res.data.access_token) resolve();
+          else reject(new Error('当前密码不正确'));
+        },
+        fail: (err) => reject(new Error((err && err.errMsg) || '网络错误'))
+      });
+    });
+    verify()
+      .then(() => api.request({ url: '/api/v1/user/current', method: 'PUT', data: { password: next }, timeout: 30000 }))
+      .then(() => {
+        this.setData({
+          pwSaving: false, passwordOpen: false, accountMenuOpen: false,
+          pwCurrent: '', pwNew: '', pwConfirm: '', pwMsg: ''
+        });
+        wx.showToast({ title: '密码已修改', icon: 'success' });
+      })
+      .catch((err) => {
+        this.setData({ pwSaving: false, pwMsg: (err && err.message) || '修改密码失败' });
+      });
+  },
+
+  onSwitchAccount() {
+    this.setData({ accountMenuOpen: false, passwordOpen: false });
+    this.stopAgentPolling();
+    auth.clearAuth();
+    wx.reLaunch({ url: '/pages/login/login' });
+  },
+
+  onLogoutAccount() {
+    this.setData({ accountMenuOpen: false, passwordOpen: false });
+    this.stopAgentPolling();
+    auth.clearAuth();
+    try { wx.removeStorageSync('mp_login_remember'); } catch (e) { /* ignore */ }
+    wx.reLaunch({ url: '/pages/login/login' });
+  },
+
+  onSwitchSite() {
+    return;
   },
 
   onLogout() {
