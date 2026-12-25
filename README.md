@@ -85,7 +85,8 @@ MP小程序直连版 ──HTTPS(JSON + JWT)──▶ MoviePilot v3（原生 API
 
 ## 版本历史
 
-- **v3.0.0（当前）**：以公共版最新界面/功能为基线，去除 NAS 绑定与网关相关页面/代码；首屏直接登录 MoviePilot；直连插件 ID 自动重写与回退；`AgentTrust`/`AgentTrustGateway` 配合。
+- **v3.1.0（当前）**：智能助手权限改用 MoviePilot 用户管理统一的 `permissions.agent`（兼容插件 `/check` 回退）；
+- v3.0.0：以公共版最新界面/功能为基线，去除 NAS 绑定与网关相关页面/代码；首屏直接登录 MoviePilot；直连插件 ID 自动重写与回退；`AgentTrust`/`AgentTrustGateway` 配合。
 
 ## 与 MP小程序公共版区别
 

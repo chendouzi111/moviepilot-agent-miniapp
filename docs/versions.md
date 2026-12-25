@@ -4,7 +4,8 @@
 
 | 版本 | 说明 |
 | --- | --- |
-| **v3.0.0（当前）** | 直连版重新更新：以公共版最新界面/功能为基线，去掉 NAS 绑定/网关相关页面与中转代码；首屏直接登录 MoviePilot；插件 ID 自动重写与 404 回退；支持 `AgentTrust` / `AgentTrustGateway` |
+| **v3.1.0（当前）** | 智能助手权限改用 MoviePilot 用户管理统一的 `permissions.agent`（兼容插件 `/check` 回退）；普通用户需在用户管理开启「智能助手」权限 |
+| v3.0.0 | 直连版重新更新：以公共版最新界面/功能为基线，去掉 NAS 绑定/网关相关页面与中转代码；首屏直接登录 MoviePilot；插件 ID 自动重写与 404 回退；支持 `AgentTrust` / `AgentTrustGateway` |
 
 ## 与 MP小程序公共版区别
 
