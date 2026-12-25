@@ -9,10 +9,11 @@
 ## 2. 安装 MoviePilot 插件
 
 1. 插件市场索引：`https://github.com/chendouzi111/MoviePilot-Plugins`。
-2. 搜索「微信直连标准版」`AgentTrust` 2.0.0（或「微信直连网关版」`AgentTrustGateway` 1.0.0）安装并启用。
+2. 搜索「微信直连标准版」`AgentTrust` 2.2.0（或「微信直连网关版」`AgentTrustGateway` 1.2.0）安装并启用。
 3. 配置：
    - 授信用户（普通用户中可使用智能体的人；管理员默认可用）；
-   - 微信小程序 AppID / AppSecret / 订阅消息模板 ID / 跳转版本（用订阅消息推送时需要）。
+   - 微信小程序 AppID / AppSecret / 订阅消息模板 ID / 跳转版本（用订阅消息推送时需要）；
+   - 站点签到由插件内置独立签到核心完成，无需额外安装 `PTSiteSignIn` 等第三方插件。
 
 > 若使用「微信直连网关版」的 ESA 自动配置，另在插件页打开 ESA 开关并填写阿里云 AccessKey、DDNS/回源域名、回源端口等，等待证书申请完成。
 

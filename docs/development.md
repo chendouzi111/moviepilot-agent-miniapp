@@ -7,7 +7,7 @@
 - 仓库根目录就是小程序工程，直接导入微信开发者工具；没有 npm 依赖、没有构建步骤。
   - `utils/config.js`：唯一需要改的服务端地址与订阅消息模板 ID。
   - `pages/login/`：登录页（`POST /api/v1/login/access-token`）。
-  - `pages/chat/`：全部功能都在这里：智能体 SSE、卡片搜索、通知、功能卡片面板（`menuGroups`）。
+  - `pages/chat/`：全部功能都在这里：智能体 SSE、卡片搜索、通知、功能卡片面板（`menuGroups`：功能/管理/站点/系统/智能体，按身份显示）。
   - `pages/chat/chat.wxss`：双主题 CSS 变量；`THEME_PALETTE` 在 `chat.js` 顶部。
 
 ## 本地调试
@@ -29,7 +29,7 @@
 - **退出小程序不取消后台任务**：MoviePilot WebAgent 在 SSE 断开后仍继续执行，重新进入时历史里可能还没有正在跑的那一轮，不要误判为“会话丢了”。
 - **steering 事件**：上一轮仍在执行时新消息会被并入当前任务，SSE 返回 `start` + `steering` + `done`，没有正文；必须处理 `steering` 事件（写入「已作为补充消息并入正在执行的上一轮任务…」，结束当前气泡并开始轮询），否则界面会出现空白助手气泡。
 - **SSE 流式整理**：`delta` 阶段只做字符串拼接，在 `finishStream`（包括出错分支）里统一整理换行与 trim，避免每个分片跑正则。
-- **微信订阅消息额度**：`wx.requestSubscribeMessage` 只能在用户点击的同步调用栈里触发；一次性模板每允许一次 +1 条额度。不要尝试在 `onLoad`/定时器里调用，也不要依赖前端循环多次弹窗。当前实现：`wx.getSetting({withSubscriptions:true})` 判断是否「总是保持以上选择」→ 页面根节点 `bindtap="onPageTap"` 捕获任意点击 → 已总是允许时并发补到 10 次，未勾选时首次只弹一次并引导勾选。模板 ID 为空时直接跳过订阅逻辑。
+- **微信订阅消息额度**：`wx.requestSubscribeMessage` 只能在用户点击的同步调用栈里触发；一次性模板每允许一次 +1 条额度。不要尝试在 `onLoad`/定时器里调用，也不要依赖前端循环多次弹窗。当前实现：`wx.getSetting({withSubscriptions:true})` 判断是否「总是保持以上选择」→ 页面根节点 `bindtap="onPageTap"` 捕获任意点击 → 已总是允许时并发补到 200 次（`AUTO_PUSH_TARGET`），未勾选时首次只弹一次并引导勾选。模板 ID 为空时直接跳过订阅逻辑。
 - **普通用户接口 403**：`/api/v1/dashboard/*`、`/api/v1/search/title` 只对管理员/高权限开放；基础用户统计改用列表接口自身数据聚合，基础搜索用 `/api/v1/media/search`。
 - **个人主体小程序**：不要引入 `web-view` / 业务域名；本项目全部原生页面，类目「工具-信息查询」可过审。
 - **素材**：`assets/` 下的 SVG 与 `icon.png` 为项目自带生成素材（banner / architecture / logo / icon），修改后可用任意 SVG 渲染器重新导出 PNG。
